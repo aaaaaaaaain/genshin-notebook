@@ -4,7 +4,7 @@
 
 ## 開始使用
 
-1. 用 Chrome 或 Edge 開啟 `原神記事本.html`
+1. 用 Chrome 或 Edge 開啟 `index.html`，或直接打開網址 https://aaaaaaaaain.github.io/genshin-notebook/
 2. 按「＋ 新增影片」，貼上 Bilibili 網址
 3. 看影片時更新「分P」和「看到哪裡」，下次按「▶ 繼續看」從同一個時間點接著看
 
