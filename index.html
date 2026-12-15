@@ -591,7 +591,9 @@ main.addEventListener('change',e=>{
   if(f==='st'||f==='type'||f==='vid'){it[f]=el.value;if(f==='st')delete it.autoDone;save(k,it);renderSoon()}
   else if(f==='p'){it.p=Math.max(1,parseInt(el.value,10)||1);el.value=it.p;save(k,it);updLink(c,it)}
   else if(f==='t'){it.t=parseT(el.value);el.value=fmt(it.t);save(k,it);updLink(c,it)}
-  else if(f==='bv'){const raw=el.value,r=parseBili(raw),st=shareTitle(raw);if(r.bv){it.bv=r.bv;if(r.p)it.p=r.p;if(r.t)it.t=r.t}else if(!raw.trim())it.bv='';el.value=it.bv||'';save(k,it);
+  else if(f==='bv'){const raw=el.value,r=parseBili(raw),st=shareTitle(raw);
+    // 換成別支影片：分P、看到哪裡改成網址裡的，沒寫就從 P1 0:00 開始；同一支影片：網址有寫才更新
+    if(r.bv){const nv=r.bv!==it.bv;it.bv=r.bv;if(nv){it.p=r.p||1;it.t=r.t||0}else{if(r.p)it.p=r.p;if(r.t)it.t=r.t}}else if(!raw.trim())it.bv='';el.value=it.bv||'';save(k,it);
     // 重新貼網址就更新標題：分享文字裡有【標題】就直接用，不然去 Bilibili 讀
     // 游標還在網址欄時畫面不會重畫，所以分P、時間、標題直接填進去
     const fill=(n,v)=>{const x=c.querySelector(`[data-f=${n}]`);if(x)x.value=v};fill('p',it.p||1);fill('t',fmt(it.t));const lk=c.querySelector('[data-link]');if(lk)lk.outerHTML=linkHtml(it);
