@@ -354,18 +354,31 @@ function parseBili(u){u=String(u);const m=u.match(/BV[0-9A-Za-z]{10}/),p=u.match
 // 取最外層的【】，標題裡常常還有【原神】
 function shareTitle(u){const m=String(u).match(/【(.+)】/);return m?m[1].replace(/[-_]\s*(哔哩哔哩|bilibili).*$/i,'').trim():''}
 // 向 Bilibili 讀影片標題（用 JSONP，本機開檔也能用）
-const titleCache={};
+const titleCache={},pageCache={},pageTried={}; // pageCache：每支影片有幾個P
 function fetchTitle(bv){
   if(titleCache[bv])return Promise.resolve(titleCache[bv]);
   return new Promise((res,rej)=>{
     const cb='__bili_'+newId(),s=document.createElement('script');
     const done=(v,err)=>{clearTimeout(tm);window[cb]=()=>{};s.remove();err?rej(err):res(v)};
-    window[cb]=d=>{const t=d&&d.code===0&&d.data&&d.data.title;if(t){titleCache[bv]=t;done(t)}else done(null,new Error((d&&d.message)||'no title'))};
+    window[cb]=d=>{const t=d&&d.code===0&&d.data&&d.data.title;if(t){titleCache[bv]=t;const n=d.data.videos||(d.data.pages||[]).length;if(n)pageCache[bv]=n;done(t)}else done(null,new Error((d&&d.message)||'no title'))};
     s.onerror=()=>done(null,new Error('network'));
     const tm=setTimeout(()=>done(null,new Error('timeout')),8000);
     s.src='https://api.bilibili.com/x/web-interface/view?bvid='+encodeURIComponent(bv)+'&jsonp=jsonp&callback='+cb;
     document.head.appendChild(s);
   });
+}
+// 有好幾個P才顯示分P加減；還沒讀到P數時，網址寫了 p=2 以上才顯示
+const showP=it=>it.pages>1||(!it.pages&&(it.p||1)>1);
+// 背景一支一支讀還不知道P數的影片（讀不到就算了，不會一直重試）
+let pageBusy=false;
+async function fillPages(){
+  if(pageBusy)return;
+  const v=[...S.videos.values()].find(x=>/^BV[0-9A-Za-z]{10}$/.test(x.bv||'')&&!x.pages&&(pageCache[x.bv]||!pageTried[x.bv]));if(!v)return;
+  pageBusy=true;
+  if(!pageCache[v.bv]){pageTried[v.bv]=1;try{await fetchTitle(v.bv)}catch(e){}}
+  const n=pageCache[v.bv];
+  if(n)S.videos.forEach(x=>{if(x.bv===v.bv&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;save('videos',x,0,false)}});
+  pageBusy=false;if(n)renderSoon();setTimeout(fillPages,300);
 }
 const when=ts=>ts?new Date(ts).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
 const opts=(arr,v)=>arr.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
@@ -376,9 +389,9 @@ function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');KINDS.f
 function lsSave(){try{const o={};KINDS.forEach(k=>o[k]=[...S[k].values()]);localStorage.setItem(LS,JSON.stringify(o))}catch(e){}}
 const path=k=>'data/users/'+uid+'/lists/'+k;
 const timers={};
-function save(k,it,delay=0){it.updated=Date.now();S[k].set(it.id,it);lsSave();clearTimeout(timers[it.id]);
+function save(k,it,delay=0,touch=true){if(touch)it.updated=Date.now();S[k].set(it.id,it);lsSave();clearTimeout(timers[it.id]);
   // 卡片下方的「更新於」馬上換成現在（不用等整個清單重畫）
-  const tm=document.querySelector(`.card[data-id="${CSS.escape(it.id)}"] footer time`);if(tm)tm.textContent='更新於 '+when(it.updated);
+  const tm=touch&&document.querySelector(`.card[data-id="${CSS.escape(it.id)}"] footer time`);if(tm)tm.textContent='更新於 '+when(it.updated);
   timers[it.id]=setTimeout(()=>{delete timers[it.id];if(db&&uid)db.doc(path(k)+'/'+it.id).set(JSON.parse(JSON.stringify(it))).catch(()=>setSync('err'))},delay)}
 function remove(k,id){S[k].delete(id);lsSave();clearTimeout(timers[id]);delete timers[id];if(db&&uid)db.doc(path(k)+'/'+id).delete().catch(()=>setSync('err'))}
 function setSync(m){mode=m;const el=$('#sync');el.dataset.m=m;el.textContent={local:'資料存在這個瀏覽器',wait:'連線雲端中…',ok:'已同步到雲端',err:'雲端同步失敗，暫存在這個瀏覽器'}[m];const s2=$('#st-sync');if(s2)s2.textContent='目前：'+el.textContent}
@@ -446,7 +459,7 @@ function filtered(){
 }
 
 const foot=it=>`<footer><time>更新於 ${esc(when(it.updated))}</time><button class="del" data-act="del">刪除</button></footer>`;
-function linkHtml(it){const u=biliUrl(it.bv,it.p,it.t);return u?`<a class="go" data-link href="${esc(u)}" target="_blank" rel="noopener">▶ P${it.p||1} ${fmt(it.t)} 繼續看</a>`:`<span class="warn" data-link>還沒有 BV 號</span>`}
+function linkHtml(it){const u=biliUrl(it.bv,it.p,it.t);return u?`<a class="go" data-link href="${esc(u)}" target="_blank" rel="noopener">▶ ${showP(it)?'P'+(it.p||1)+' ':''}${fmt(it.t)} 繼續看</a>`:`<span class="warn" data-link>還沒有 BV 號</span>`}
 
 function vCard(v){
   return`<article class="card${v.st==='完成'?' done':''}${v.id===freshId?' new':''}" data-k="videos" data-id="${esc(v.id)}">
@@ -454,7 +467,7 @@ function vCard(v){
   <label class="ttw"><input class="tt" data-f="title" value="${esc(v.title)}" placeholder="影片標題（點這裡修改）" aria-label="影片標題"><span class="pen" aria-hidden="true">✎</span></label>
   <div class="body"><div>
   <div class="row">
-    <label>分P<span class="step"><button data-act="p-" aria-label="上一P">−</button><input data-f="p" inputmode="numeric" value="${v.p||1}" aria-label="分P"><button data-act="p+" aria-label="下一P">＋</button></span></label>
+    ${showP(v)?`<label>分P<span class="step"><button data-act="p-" aria-label="上一P">−</button><input data-f="p" inputmode="numeric" value="${v.p||1}" aria-label="分P"><button data-act="p+" aria-label="下一P">＋</button></span></label>`:''}
     <label>看到哪裡<input data-f="t" value="${fmt(v.t)}" placeholder="5:32"></label>
     ${linkHtml(v)}
   </div>
@@ -516,7 +529,7 @@ function renderList(){
   h+=items.map(tab==='videos'?vCard:tab==='quests'?qCard:nCard).join('');
   L.innerHTML=h;freshId='';
 }
-function render(){stats();tools();renderList();if(typeof refreshBanner==='function')refreshBanner()}
+function render(){stats();tools();renderList();if(typeof refreshBanner==='function')refreshBanner();fillPages()}
 
 // ===== 互動 =====
 const ctx=el=>{const c=el.closest('[data-id]');if(!c)return{};const k=c.dataset.k;return{c,k,it:S[k].get(c.dataset.id)}};
@@ -593,7 +606,7 @@ main.addEventListener('change',e=>{
   else if(f==='t'){it.t=parseT(el.value);el.value=fmt(it.t);save(k,it);updLink(c,it)}
   else if(f==='bv'){const raw=el.value,r=parseBili(raw),st=shareTitle(raw);
     // 換成別支影片：分P、看到哪裡改成網址裡的，沒寫就從 P1 0:00 開始；同一支影片：網址有寫才更新
-    if(r.bv){const nv=r.bv!==it.bv;it.bv=r.bv;if(nv){it.p=r.p||1;it.t=r.t||0}else{if(r.p)it.p=r.p;if(r.t)it.t=r.t}}else if(!raw.trim())it.bv='';el.value=it.bv||'';save(k,it);
+    if(r.bv){const nv=r.bv!==it.bv;it.bv=r.bv;if(nv){it.p=r.p||1;it.t=r.t||0;it.pages=pageCache[r.bv]}else{if(r.p)it.p=r.p;if(r.t)it.t=r.t}}else if(!raw.trim())it.bv='';el.value=it.bv||'';save(k,it);
     // 重新貼網址就更新標題：分享文字裡有【標題】就直接用，不然去 Bilibili 讀
     // 游標還在網址欄時畫面不會重畫，所以分P、時間、標題直接填進去
     const fill=(n,v)=>{const x=c.querySelector(`[data-f=${n}]`);if(x)x.value=v};fill('p',it.p||1);fill('t',fmt(it.t));const lk=c.querySelector('[data-link]');if(lk)lk.outerHTML=linkHtml(it);
@@ -608,7 +621,7 @@ main.addEventListener('submit',e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   if(tab==='videos'){
     const r=parseBili(d.url);if(!r.bv){formErr='找不到 BV 號，請貼上完整的影片網址（例如 https://www.bilibili.com/video/BV1…）。';renderList();return}
-    const it={id:newId(),region:d.region.trim(),title:d.title.trim()||titleCache[r.bv]||r.bv,bv:r.bv,p:r.p||1,t:r.t||0,st:'未開始',note:''};
+    const it={id:newId(),region:d.region.trim(),title:d.title.trim()||titleCache[r.bv]||r.bv,bv:r.bv,p:r.p||1,t:r.t||0,pages:pageCache[r.bv],st:'未開始',note:''};
     freshId=it.id;save('videos',it);adding=false;formErr='';draft={region:'',title:'',url:'',touched:false,msg:''};render();
     if(it.title===r.bv){const c=document.querySelector(`[data-id="${it.id}"]`);if(c)cardTitle(c,'videos',it,true)} // 送出時還沒讀到標題，就再讀一次
     return;
