@@ -146,10 +146,9 @@ input,select{min-height:var(--hit);padding:.375rem .75rem}
   .card .body{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:1.25rem}
   .card .body>textarea{height:100%;min-height:8rem}
 }
-/* 一鍵存時間、網址：平常收起來，要用再點開 */
+/* 一鍵存時間、網址 */
 .more{display:grid;gap:.5rem}
-.more>summary{font-size:var(--fs-s);letter-spacing:.02em}
-.more[open]>summary{margin-bottom:.125rem}
+
 .card.new{animation:cardIn 200ms var(--ease)}
 .card.out{opacity:0;transform:translateY(.375rem);transition:opacity 150ms ease-in,transform 150ms ease-in}
 @keyframes cardIn{from{opacity:0;transform:translateY(.375rem)}}
@@ -458,12 +457,12 @@ function vCard(v){
     ${linkHtml(v)}
   </div>
   ${cntHtml(v)}
-  <details class="more"${v.bv?'':' open'}><summary>⏱ 一鍵存目前時間・影片網址</summary>
+  <div class="more">
   <label class="upd"><span>⏱ 一鍵存目前時間</span><input data-upd placeholder="貼上含時間的影片網址，分P和時間自動更新" autocomplete="off"></label>
   <p class="msg" data-umsg hidden></p>
   <div class="row"><label>Bilibili 網址或 BV 號<input data-f="bv" value="${esc(v.bv)}" placeholder="貼上網址"></label>${v.bv?`<button class="btn sm" data-act="fetch-title">讀取標題</button>`:''}</div>
   <p class="msg" data-msg hidden></p>
-  </details></div>
+  </div></div>
   <textarea data-f="note" placeholder="備註：跳過的寶箱、要先解的任務…" aria-label="備註">${esc(v.note)}</textarea></div>
   ${foot(v)}</article>`;
 }
@@ -590,8 +589,12 @@ main.addEventListener('change',e=>{
   if(f==='st'||f==='type'||f==='vid'){it[f]=el.value;if(f==='st')delete it.autoDone;save(k,it);renderSoon()}
   else if(f==='p'){it.p=Math.max(1,parseInt(el.value,10)||1);el.value=it.p;save(k,it);updLink(c,it)}
   else if(f==='t'){it.t=parseT(el.value);el.value=fmt(it.t);save(k,it);updLink(c,it)}
-  else if(f==='bv'){const old=it.bv,r=parseBili(el.value);if(r.bv){it.bv=r.bv;if(r.p)it.p=r.p;if(r.t)it.t=r.t}else if(!el.value.trim())it.bv='';el.value=it.bv||'';save(k,it);
-    if(it.bv&&it.bv!==old&&(!it.title||it.title===old))cardTitle(c,k,it,true); // 換了影片、標題還沒自己取，就自動讀
+  else if(f==='bv'){const raw=el.value,r=parseBili(raw),st=shareTitle(raw);if(r.bv){it.bv=r.bv;if(r.p)it.p=r.p;if(r.t)it.t=r.t}else if(!raw.trim())it.bv='';el.value=it.bv||'';save(k,it);
+    // 重新貼網址就更新標題：分享文字裡有【標題】就直接用，不然去 Bilibili 讀
+    // 游標還在網址欄時畫面不會重畫，所以分P、時間、標題直接填進去
+    const fill=(n,v)=>{const x=c.querySelector(`[data-f=${n}]`);if(x)x.value=v};fill('p',it.p||1);fill('t',fmt(it.t));const lk=c.querySelector('[data-link]');if(lk)lk.outerHTML=linkHtml(it);
+    if(r.bv&&st){it.title=st;if(!it.region)it.region=guessRegion(st);save(k,it);fill('title',st);const m=c.querySelector('[data-msg]');if(m){m.hidden=false;m.textContent='✓ 已更新標題'}}
+    else if(r.bv)cardTitle(c,k,it,true);
     renderSoon()}
   else if(f==='region'){it.region=el.value.trim();save(k,it);renderSoon()}
   else if(f==='tags'){save(k,it);renderSoon()}
