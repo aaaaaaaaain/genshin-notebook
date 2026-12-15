@@ -377,6 +377,8 @@ function lsSave(){try{const o={};KINDS.forEach(k=>o[k]=[...S[k].values()]);local
 const path=k=>'data/users/'+uid+'/lists/'+k;
 const timers={};
 function save(k,it,delay=0){it.updated=Date.now();S[k].set(it.id,it);lsSave();clearTimeout(timers[it.id]);
+  // 卡片下方的「更新於」馬上換成現在（不用等整個清單重畫）
+  const tm=document.querySelector(`.card[data-id="${CSS.escape(it.id)}"] footer time`);if(tm)tm.textContent='更新於 '+when(it.updated);
   timers[it.id]=setTimeout(()=>{delete timers[it.id];if(db&&uid)db.doc(path(k)+'/'+it.id).set(JSON.parse(JSON.stringify(it))).catch(()=>setSync('err'))},delay)}
 function remove(k,id){S[k].delete(id);lsSave();clearTimeout(timers[id]);delete timers[id];if(db&&uid)db.doc(path(k)+'/'+id).delete().catch(()=>setSync('err'))}
 function setSync(m){mode=m;const el=$('#sync');el.dataset.m=m;el.textContent={local:'資料存在這個瀏覽器',wait:'連線雲端中…',ok:'已同步到雲端',err:'雲端同步失敗，暫存在這個瀏覽器'}[m];const s2=$('#st-sync');if(s2)s2.textContent='目前：'+el.textContent}
