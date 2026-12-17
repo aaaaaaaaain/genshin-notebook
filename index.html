@@ -385,14 +385,26 @@ function fetchTitle(bv){
 const showP=it=>it.pages>1||(!it.pages&&(it.p||1)>1);
 // 背景一支一支讀還不知道P數的影片（讀不到就算了，不會一直重試）
 let pageBusy=false;
+// 背景補資料：沒有標題（或標題還是 BV 號）的影片、任務補標題；不知道P數的影片補P數
+// 一支一支讀，讀不到就算了，這次打開不會再重試；補資料不會改到「更新於」
+const noTitle=x=>!String(x.title||'').trim()||x.title===x.bv;
 async function fillPages(){
   if(pageBusy)return;
-  const v=[...S.videos.values()].find(x=>/^BV[0-9A-Za-z]{10}$/.test(x.bv||'')&&!x.pages&&(pageCache[x.bv]||!pageTried[x.bv]));if(!v)return;
+  const isV=x=>S.videos.get(x.id)===x,ok=x=>/^BV[0-9A-Za-z]{10}$/.test(x.bv||'');
+  const v=[...S.videos.values(),...S.quests.values()].find(x=>ok(x)&&(
+    (noTitle(x)&&titleCache[x.bv])||(isV(x)&&!x.pages&&pageCache[x.bv])||
+    ((noTitle(x)||(isV(x)&&!x.pages))&&!pageTried[x.bv])));
+  if(!v)return;
   pageBusy=true;
-  if(!pageCache[v.bv]){pageTried[v.bv]=1;try{await fetchTitle(v.bv)}catch(e){}}
-  const n=pageCache[v.bv];
-  if(n)S.videos.forEach(x=>{if(x.bv===v.bv&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;save('videos',x,0,false)}});
-  pageBusy=false;if(n)renderSoon();setTimeout(fillPages,300);
+  if(!titleCache[v.bv]){pageTried[v.bv]=1;try{await fetchTitle(v.bv)}catch(e){}}
+  const t=titleCache[v.bv],n=pageCache[v.bv];let changed=false;
+  KINDS.filter(k=>k!=='notes').forEach(k=>S[k].forEach(x=>{if(x.bv!==v.bv)return;let ch=false;
+    if(t&&noTitle(x)){x.title=t;ch=true;
+      if(!x.region){const g=guessRegion(t);if(g)x.region=g}
+      if(k==='videos'&&!(x.kinds||[]).length){const c=classify(t,x.bv);if(c.kind&&c.kind!=='quest')x.kinds=c.kinds}}
+    if(k==='videos'&&n&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;ch=true}
+    if(ch){save(k,x,0,false);changed=true}}));
+  pageBusy=false;if(changed)renderSoon();setTimeout(fillPages,300);
 }
 // ===== 判斷影片是「寶箱一條龍」還是「任務」 =====
 // 標題裡的字算 3 分，簡介、分P名稱裡的算 1 分；哪邊分數高就是哪一種
@@ -576,17 +588,17 @@ async function queueBatch(){if(bq)return;bq=true;
 function batchRowsHtml(){const R=batch.rows;if(!R.length)return'<p class="lb">還沒找到 BV 號。</p>';
   const left=R.filter(r=>!r.tried).length;
   return`<p class="lb">找到 ${R.length} 支${left?`，讀取標題中…（還剩 ${left} 支）`:''}。勾選要匯入的，右邊可以改存到哪裡。</p><div class="brs">${R.map((r,i)=>`<label class="br${r.dup?' dup':''}"><input type="checkbox" data-bi="${i}"${r.on?' checked':''}><span class="bt">${esc(r.title||r.bv)}${r.dup?' <small>已在記事本</small>':''}</span><select data-bk="${i}" aria-label="存到"><option value="v"${r.to!=='q'?' selected':''}>${r.kind==='chest'||r.kind==='both'?'🧭 寶箱影片':'影片'}</option><option value="q"${r.to==='q'?' selected':''}>📜 任務</option></select></label>`).join('')}</div>`}
-function batchBtnLabel(){const on=batch.rows.filter(r=>r.on),nq=on.filter(r=>r.to==='q').length,nv=on.length-nq;return on.length?`匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}`:'匯入'}
+function batchBtnLabel(){const on=batch.rows.filter(r=>r.on),nq=on.filter(r=>r.to==='q').length,nv=on.length-nq,wait=on.some(r=>!r.title);return on.length?`匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}${wait?'（標題會自動補上）':''}`:'匯入'}
 function drawBatch(){const d=$('#bt-rows');if(d)d.innerHTML=batchRowsHtml();const g=$('#bt-go');if(g){g.textContent=batchBtnLabel();g.disabled=!batch.rows.some(r=>r.on)}}
 function batchImport(){
   const sel=batch.rows.filter(r=>r.on);if(!sel.length)return;
-  const base=Date.now();let nv=0,nq=0;
+  const base=Date.now(),wait=sel.filter(r=>!r.title).length;let nv=0,nq=0;
   sel.forEach((r,i)=>{const title=r.title||r.bv,region=draft.region.trim()||guessRegion(title)||'';let k,it;
     if(r.to==='q'){k='quests';it={id:newId(),title,type:r.qtype||'世界任務',region,st:'未接',vid:'',bv:r.bv,p:1,t:0,note:''};nq++}
     else{k='videos';it={id:newId(),region,title,bv:r.bv,p:1,t:0,pages:pageCache[r.bv],kinds:r.kind&&r.kind!=='quest'?r.kinds:[],st:'未開始',note:''};nv++}
     save(k,it);it.updated=base-i}); // 照清單順序排
   lsSave();adding=false;batch={text:'',rows:[]};draft={region:'',title:'',url:'',touched:false,msg:'',cls:null};formErr='';
-  render();toast(`已匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}`);
+  render();toast(`已匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}${wait?`，${wait} 個標題讀取中，會自動補上`:''}`);
 }
 function addForm(){
   if(tab==='videos'&&draft.mode==='batch')return batchForm();
