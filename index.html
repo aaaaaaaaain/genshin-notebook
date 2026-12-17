@@ -228,6 +228,10 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .bar i{display:block;height:100%;background:var(--gold);border-radius:var(--r-pill);transition:transform 200ms var(--ease)}
 [hidden]{display:none!important} /* 有設 display 的元素也要能藏起來 */
 .acts{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.btn.danger.fill{background:var(--warn);color:var(--paper);border-color:transparent}
+@media(hover:hover){.btn.danger:hover{background:color-mix(in srgb,var(--paper),var(--warn) 10%)}.btn.danger.fill:hover{background:color-mix(in srgb,var(--warn),var(--ink) 12%)}}
+.wipe-q{margin:0;flex-basis:100%;font-size:var(--fs-m);color:var(--ink)}
 /* 上方的備份提醒列 */
 .bkbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;margin-bottom:1rem;padding:.625rem .75rem .625rem 1rem;border-radius:var(--r-box);background:var(--tintbg);color:var(--ink);font-size:var(--fs-m)}
 /* 設定視窗：iOS 分組清單的樣子；打開時從下方浮上來，關閉時往下沉回去 */
@@ -295,6 +299,10 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
       <div class="acts"><button class="btn pri" data-act="backup-now">立即備份</button><button class="btn" data-act="import-file">從備份檔匯入</button></div>
       <p class="msg" id="st-msg" role="status"></p>
       <input type="file" id="st-file" accept=".json,application/json" hidden>
+    </div></section>
+    <section class="grp"><h3>資料</h3><div class="box">
+      <p class="st-note">刪除這個瀏覽器裡的全部影片、任務和筆記。外觀、備份設定，以及已經存到資料夾或下載的備份檔都不會被刪。</p>
+      <div id="wipe" class="acts"><button class="btn danger" data-act="wipe-ask">刪除全部資料…</button></div>
     </div></section>
     <details class="grp"><summary>用文字備份（複製貼上）</summary><div class="box">
       <p class="st-note">按「複製全部資料」把資料存成文字；換裝置時貼回下面再按「匯入」，相同的項目會以較新的版本為準。</p>
@@ -767,6 +775,14 @@ document.addEventListener('click',e=>{
   if(a==='open-settings'){openSettings(b);return}
   if(a==='close-settings'){closeSettings();return}
   if(a==='backup-now'){backupNow().then(say);return}
+  if(a==='wipe-ask'){const n=KINDS.map(k=>S[k].size),W=$('#wipe');
+    if(!n[0]&&!n[1]&&!n[2]){W.innerHTML='<p class="st-note">目前沒有資料。</p>';return}
+    W.innerHTML=`<p class="wipe-q">確定要刪除 <b>${n[0]} 支影片、${n[1]} 個任務、${n[2]} 則筆記</b>？刪除後 10 秒內可以按「復原」，之後就救不回來了。</p>
+      <button class="btn pri" data-act="wipe-backup">先備份，再刪除</button><button class="btn danger fill" data-act="wipe-go">直接刪除</button><button class="btn" data-act="wipe-cancel">取消</button>`;
+    W.querySelector('[data-act=wipe-backup]').focus();return}
+  if(a==='wipe-cancel'){$('#wipe').innerHTML='<button class="btn danger" data-act="wipe-ask">刪除全部資料…</button>';return}
+  if(a==='wipe-backup'){backupNow().then(m=>{wipeAll(m)});return}
+  if(a==='wipe-go'){wipeAll();return}
   if(a==='pick-dir'){pickDir().then(say);return}
   if(a==='grant-dir'){grantDir().then(say);return}
   if(a==='import-file'){$('#st-file').click();return}
@@ -786,13 +802,20 @@ document.addEventListener('click',e=>{
   }
 });
 
+// ===== 刪除全部資料（設定裡）：先留一份在記憶體，10 秒內可以復原 =====
+function wipeAll(backupMsg){
+  const snap={};KINDS.forEach(k=>{snap[k]=[...S[k].values()];[...S[k].keys()].forEach(id=>remove(k,id))});
+  adding=false;closeSettings();$('#wipe').innerHTML='<button class="btn danger" data-act="wipe-ask">刪除全部資料…</button>';render();
+  const n=KINDS.reduce((a,k)=>a+snap[k].length,0);
+  toast(`已刪除全部 ${n} 筆資料${backupMsg&&backupMsg.startsWith('✓')?'（已先備份）':''}`,()=>{KINDS.forEach(k=>snap[k].forEach(it=>save(k,it,0,false)));render();toast(`已復原 ${n} 筆資料`)},10000);
+}
 // ===== 復原提示：刪除後 5 秒內可以按「復原」 =====
 let toastTimer=0;
-function toast(msg,onUndo){
+function toast(msg,onUndo,ms=5000){
   const T=$('#toast'),hide=()=>{clearTimeout(toastTimer);delete T.dataset.show};
   T.querySelector('span').textContent=msg;
   const ub=T.querySelector('button');ub.hidden=!onUndo;ub.onclick=()=>{hide();onUndo&&onUndo()};
-  T.dataset.show='';clearTimeout(toastTimer);toastTimer=setTimeout(hide,5000);
+  T.dataset.show='';clearTimeout(toastTimer);toastTimer=setTimeout(hide,ms);
 }
 
 // ===== 範例、備份、匯入 =====
