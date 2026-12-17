@@ -125,12 +125,12 @@ input,select{min-height:var(--hit);padding:.375rem .75rem}
 ::placeholder{color:var(--mute);opacity:1} /* 提示文字裡有操作說明，對比也要 ≥4.5 */
 @media(hover:hover){input:hover,select:hover,textarea:hover{border-color:var(--ink)}}
 .tools input{flex:0 1 22rem}
-.tools .btn.pri{margin-inline-start:auto} /* 網頁版：新增鈕靠最右 */
+#tools .btn.pri{margin-inline-start:auto} /* 網頁版：新增鈕靠最右 */
 /* 手機：搜尋整排，篩選各半；新增改成右下角浮動鈕，大拇指按得到 */
 @media (max-width:600px){
   .tools{display:grid;grid-template-columns:1fr 1fr}
   .tools input,.tools select:only-of-type{grid-column:1/-1}
-  .tools .btn.pri{position:fixed;z-index:8;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));min-height:3.25rem;padding:0 1.25rem;border-radius:var(--r-pill);font-size:var(--fs-l);font-weight:700;box-shadow:0 6px 20px #0000004d,0 1px 3px #0003}
+  #tools .btn.pri{position:fixed;z-index:8;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));min-height:3.25rem;padding:0 1.25rem;border-radius:var(--r-pill);font-size:var(--fs-l);font-weight:700;box-shadow:0 6px 20px #0000004d,0 1px 3px #0003}
   main{padding-bottom:6rem}
 }
 .btn{min-height:var(--hit);padding:.25rem 1rem;line-height:1.25;border-radius:var(--r-ctl);border:1px solid var(--field);background:var(--paper);font-weight:500}
@@ -190,6 +190,9 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .fm label{display:grid;gap:.125rem;font-size:var(--fs-s);letter-spacing:.02em;color:var(--mute)}
 .fm p{margin:0;font-size:var(--fs-s);letter-spacing:.02em;color:var(--mute)}
 .fm .err{color:var(--warn)}
+.kind:empty{display:none}
+.kind{display:grid;gap:.5rem;padding:.625rem .75rem;border-radius:var(--r-ctl);background:var(--tintbg);font-size:var(--fs-m)}
+.kind p{margin:0;color:var(--ink)}
 .fm>div>input{width:100%}
 .lb{font-size:var(--fs-s);letter-spacing:.02em;color:var(--mute)}
 .empty{grid-column:1/-1;text-align:center;padding:2.5rem 1rem;color:var(--mute);background:var(--paper);border:1px dashed var(--line);border-radius:var(--r-box)}
@@ -311,7 +314,7 @@ const allRegions=()=>{const rs=new Set(REGIONS);S.videos.forEach(v=>v.region&&rs
 const regionSel=(v,cls='')=>`<select ${cls?`class="${cls}" `:''}data-f="region" aria-label="地區"><option value="">未分類</option>${[...new Set([...allRegions(),...(v?[v]:[])])].map(r=>`<option${r===v?' selected':''}>${esc(r)}</option>`).join('')}</select>`;
 // ===== 寶箱／神瞳計數：標題提到才顯示（已經記過數字的也會顯示）=====
 const CNT={chest:{name:'寶箱',kw:['寶箱','宝箱']},oc:{name:'神瞳',kw:['神瞳']}};
-const cntKinds=v=>Object.keys(CNT).filter(k=>CNT[k].kw.some(w=>String(v.title||'').includes(w))||(v[k]&&(v[k].got||v[k].total)));
+const cntKinds=v=>Object.keys(CNT).filter(k=>CNT[k].kw.some(w=>String(v.title||'').includes(w))||(v.kinds||[]).includes(k)||(v[k]&&(v[k].got||v[k].total)));
 const pctOf=(g,t)=>t?Math.min(100,Math.round(g/t*100)):0;
 function cntHtml(v){return cntKinds(v).map(k=>{const c=v[k]||{},n=CNT[k].name,g=c.got||0,t=c.total||0;
   return`<div class="cnt" data-cnt="${k}"><span class="cl">${n}</span>
@@ -354,13 +357,13 @@ function parseBili(u){u=String(u);const m=u.match(/BV[0-9A-Za-z]{10}/),p=u.match
 // 取最外層的【】，標題裡常常還有【原神】
 function shareTitle(u){const m=String(u).match(/【(.+)】/);return m?m[1].replace(/[-_]\s*(哔哩哔哩|bilibili).*$/i,'').trim():''}
 // 向 Bilibili 讀影片標題（用 JSONP，本機開檔也能用）
-const titleCache={},pageCache={},pageTried={}; // pageCache：每支影片有幾個P
+const titleCache={},pageCache={},pageTried={},infoCache={}; // infoCache：簡介、分P名稱，用來判斷是寶箱還是任務 // pageCache：每支影片有幾個P
 function fetchTitle(bv){
   if(titleCache[bv])return Promise.resolve(titleCache[bv]);
   return new Promise((res,rej)=>{
     const cb='__bili_'+newId(),s=document.createElement('script');
     const done=(v,err)=>{clearTimeout(tm);window[cb]=()=>{};s.remove();err?rej(err):res(v)};
-    window[cb]=d=>{const t=d&&d.code===0&&d.data&&d.data.title;if(t){titleCache[bv]=t;const n=d.data.videos||(d.data.pages||[]).length;if(n)pageCache[bv]=n;done(t)}else done(null,new Error((d&&d.message)||'no title'))};
+    window[cb]=d=>{const t=d&&d.code===0&&d.data&&d.data.title;if(t){titleCache[bv]=t;const n=d.data.videos||(d.data.pages||[]).length;if(n)pageCache[bv]=n;infoCache[bv]={desc:String(d.data.desc||''),parts:(d.data.pages||[]).map(x=>String(x.part||''))};done(t)}else done(null,new Error((d&&d.message)||'no title'))};
     s.onerror=()=>done(null,new Error('network'));
     const tm=setTimeout(()=>done(null,new Error('timeout')),8000);
     s.src='https://api.bilibili.com/x/web-interface/view?bvid='+encodeURIComponent(bv)+'&jsonp=jsonp&callback='+cb;
@@ -379,6 +382,23 @@ async function fillPages(){
   const n=pageCache[v.bv];
   if(n)S.videos.forEach(x=>{if(x.bv===v.bv&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;save('videos',x,0,false)}});
   pageBusy=false;if(n)renderSoon();setTimeout(fillPages,300);
+}
+// ===== 判斷影片是「寶箱一條龍」還是「任務」 =====
+// 標題裡的字算 3 分，簡介、分P名稱裡的算 1 分；哪邊分數高就是哪一種
+const KIND_KW={
+  chest:['寶箱','宝箱','全收集','收集路線','收集路线','神瞳'],
+  quest:['任務','任务','邀約','邀约','成就']};
+const QTYPE_KW=[['魔神任務',['魔神任務','魔神任务','主線','主线']],['傳說任務',['傳說任務','传说任务']],['邀約任務',['邀約','邀约']],['活動任務',['活動任務','活动任务','限時活動','限时活动']],['世界任務',['世界任務','世界任务','隱藏任務','隐藏任务']]];
+const countKw=(t,ws)=>ws.reduce((n,w)=>n+(String(t).split(w).length-1),0);
+function classify(title,bv){
+  const info=infoCache[bv]||{desc:'',parts:[]},rest=info.desc+'\n'+info.parts.join('\n'),all=title+'\n'+rest;
+  const score=k=>countKw(title,KIND_KW[k])*3+countKw(rest,KIND_KW[k]);
+  const c=score('chest'),q=score('quest');
+  const kind=!c&&!q?'':c>q?'chest':q>c?'quest':'both';
+  const qtype=(QTYPE_KW.find(([,ws])=>countKw(all,ws))||['世界任務'])[0];
+  const kinds=Object.keys(CNT).filter(k=>countKw(all,CNT[k].kw)); // 要打開哪些計數（寶箱、神瞳）
+  if(kind&&kind!=='quest'&&!kinds.length)kinds.push('chest');
+  return{kind,qtype,kinds};
 }
 const when=ts=>ts?new Date(ts).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
 const opts=(arr,v)=>arr.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
@@ -510,6 +530,7 @@ function addForm(){
     <label>1. 貼上 Bilibili 網址<input name="url" value="${esc(draft.url)}" placeholder="https://www.bilibili.com/video/BV…" required autocomplete="off"></label>
     <label>2. 影片標題（貼上網址後自動填入，可以直接修改）<input name="title" value="${esc(draft.title)}" placeholder="例：納塔全寶箱 上集"></label>
     <p class="msg" id="fm-msg">${esc(draft.msg)}</p>
+    <div class="kind" id="fm-kind">${kindHtml()}</div>
     <div><span class="lb">3. 地區</span><div class="rcs">${regionChips([draft.region],'pick-region')}</div>
     <input name="region" list="regions" value="${esc(draft.region)}" placeholder="點上面的地區，或自己輸入" required aria-label="地區"></div>
     <p class="${formErr?'err':''}">${esc(formErr||'網址裡的分P（p=）和時間（t=）會一起讀進來。b23.tv 短網址請先在瀏覽器打開，再複製完整網址。')}</p>
@@ -538,9 +559,16 @@ function updLink(c,it){const a=c.querySelector('[data-link]');if(a)a.outerHTML=l
 // ----- 新增影片表單：貼網址 → 自動讀標題、猜地區 -----
 let lastBv='';
 function setMsg(m){draft.msg=m;const p=$('#fm-msg');if(p)p.textContent=m}
+// 判斷結果：寶箱→照常存成影片並打開計數；任務→可以按一下存到「任務」
+function kindHtml(){const k=draft.cls&&draft.cls.kind;if(!k)return'';
+  const toQ=`<button type="button" class="btn" data-act="add-as-quest">存到「任務」（${esc(draft.cls.qtype)}）</button>`;
+  if(k==='chest')return`<p>🧭 看起來是<b>寶箱收集影片</b>，新增後會直接打開${draft.cls.kinds.map(x=>CNT[x].name).join('、')}計數。</p>`;
+  if(k==='quest')return`<p>📜 看起來是<b>任務攻略</b>（${esc(draft.cls.qtype)}）。</p><div class="acts">${toQ}<span class="lb">或照樣按「新增」存成影片</span></div>`;
+  return`<p>寶箱和任務都有提到，要存到哪裡？</p><div class="acts">${toQ}<span class="lb">按「新增」就存成影片並打開${draft.cls.kinds.map(x=>CNT[x].name).join('、')}計數</span></div>`}
+function reclassify(){const r=parseBili(draft.url);draft.cls=r.bv||draft.title?classify(draft.title||'',r.bv):null;const d=$('#fm-kind');if(d)d.innerHTML=kindHtml()}
 function syncChips(){document.querySelectorAll('#fm .rc').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===draft.region))}
 function pickRegion(r){draft.region=r;const i=$('#fm [name=region]');if(i)i.value=r;syncChips()}
-function setDraftTitle(t){draft.title=t;const i=$('#fm [name=title]');if(i)i.value=t;if(!draft.region){const g=guessRegion(t);if(g)pickRegion(g)}}
+function setDraftTitle(t){draft.title=t;const i=$('#fm [name=title]');if(i)i.value=t;if(!draft.region){const g=guessRegion(t);if(g)pickRegion(g)}reclassify()}
 function onUrl(){
   const r=parseBili(draft.url),st=shareTitle(draft.url);
   if(st&&!draft.touched)setDraftTitle(st);
@@ -548,7 +576,7 @@ function onUrl(){
   if(r.bv===lastBv)return;lastBv=r.bv;
   if(draft.touched){setMsg('');return} // 已經自己打了標題，就不蓋掉
   setMsg('讀取標題中…');
-  fetchTitle(r.bv).then(t=>{if(lastBv!==r.bv)return;if(!draft.touched)setDraftTitle(t);setMsg('✓ 已讀取標題，可以直接修改。')},
+  fetchTitle(r.bv).then(t=>{if(lastBv!==r.bv)return;if(!draft.touched)setDraftTitle(t);reclassify();setMsg('✓ 已讀取標題，可以直接修改。')},
     ()=>{if(lastBv!==r.bv)return;setMsg(st?'':'讀不到標題（可能沒網路或 Bilibili 擋住），請自己輸入標題。')});
 }
 // ----- 卡片上：讀取標題 -----
@@ -584,8 +612,8 @@ main.addEventListener('input',e=>{
   if(el.id==='q'){q=el.value;renderList();return}
   if(el.matches('[data-upd]')){updFromUrl(el);return}
   if(el.form&&el.form.id==='fm'&&tab==='videos'){
-    if(el.name==='url'){draft.url=el.value;onUrl()}
-    else if(el.name==='title'){draft.title=el.value;draft.touched=!!el.value.trim()}
+    if(el.name==='url'){draft.url=el.value;onUrl();if(!parseBili(draft.url).bv)reclassify()}
+    else if(el.name==='title'){draft.title=el.value;draft.touched=!!el.value.trim();reclassify()}
     else if(el.name==='region'){draft.region=el.value.trim();syncChips()}
     return;
   }
@@ -621,7 +649,7 @@ main.addEventListener('submit',e=>{
   e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   if(tab==='videos'){
     const r=parseBili(d.url);if(!r.bv){formErr='找不到 BV 號，請貼上完整的影片網址（例如 https://www.bilibili.com/video/BV1…）。';renderList();return}
-    const it={id:newId(),region:d.region.trim(),title:d.title.trim()||titleCache[r.bv]||r.bv,bv:r.bv,p:r.p||1,t:r.t||0,pages:pageCache[r.bv],st:'未開始',note:''};
+    const it={id:newId(),region:d.region.trim(),title:d.title.trim()||titleCache[r.bv]||r.bv,bv:r.bv,p:r.p||1,t:r.t||0,pages:pageCache[r.bv],kinds:draft.cls&&draft.cls.kind!=='quest'?draft.cls.kinds:[],st:'未開始',note:''};
     freshId=it.id;save('videos',it);adding=false;formErr='';draft={region:'',title:'',url:'',touched:false,msg:''};render();
     if(it.title===r.bv){const c=document.querySelector(`[data-id="${it.id}"]`);if(c)cardTitle(c,'videos',it,true)} // 送出時還沒讀到標題，就再讀一次
     return;
@@ -635,8 +663,12 @@ document.addEventListener('click',e=>{
   const tb=e.target.closest('[data-tab]');
   if(tb){tab=tb.dataset.tab;adding=false;fStat='';fRegion='';fTag='';try{localStorage.setItem('gnb-tab',tab)}catch(err){}render();return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
-  if(a==='add'){adding=true;formErr='';draft={region:fRegion,title:'',url:'',touched:false,msg:''};lastBv='';renderList();const i=$('#fm input,#fm select');if(i)i.focus();return}
+  if(a==='add'){adding=true;formErr='';draft={region:fRegion,title:'',url:'',touched:false,msg:'',cls:null};lastBv='';renderList();const i=$('#fm input,#fm select');if(i)i.focus();return}
   if(a==='add-cancel'){adding=false;formErr='';renderList();return}
+  if(a==='add-as-quest'){const r=parseBili(draft.url);if(!r.bv){formErr='找不到 BV 號，請貼上完整的影片網址。';renderList();return}
+    const it={id:newId(),title:draft.title.trim()||titleCache[r.bv]||r.bv,type:(draft.cls&&draft.cls.qtype)||'世界任務',region:draft.region.trim(),st:'未接',vid:'',bv:r.bv,p:r.p||1,t:r.t||0,note:''};
+    save('quests',it);draft={region:'',title:'',url:'',touched:false,msg:'',cls:null};formErr='';
+    document.querySelector('[data-tab=quests]').click();freshId=it.id;renderList();toast(`已存到「任務」：${it.title}`);return}
   if(a==='pick-region'){pickRegion(draft.region===b.dataset.r?'':b.dataset.r);return}
   if(a==='add-note'){const n={id:newId(),title:'',tags:fTag?[fTag]:[],body:''};freshId=n.id;save('notes',n);render();const t=document.querySelector(`[data-id="${n.id}"] .tt`);if(t)t.focus();return}
   if(a==='sample'){sample();return}
