@@ -152,7 +152,8 @@ input,select{min-height:var(--hit);padding:.375rem .75rem}
 .card.new{animation:cardIn 200ms var(--ease)}
 .card.out{opacity:0;transform:translateY(.375rem);transition:opacity 150ms ease-in,transform 150ms ease-in}
 @keyframes cardIn{from{opacity:0;transform:translateY(.375rem)}}
-.card header{display:flex;gap:.5rem;align-items:center;justify-content:space-between}
+.card header{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.card header>[data-f=st]{order:2;margin-inline-start:auto}
 .chip{font-size:var(--fs-m);padding:.25rem .75rem;border-radius:var(--r-pill);background:var(--fill);color:var(--ink);white-space:nowrap;font-weight:500}
 .card select.chip{border:0;min-height:var(--hit);padding:0 .875rem;font-size:var(--fs-m);font-weight:500;color:var(--ink);border-radius:var(--r-pill)}
 .ttw{display:flex;align-items:center;gap:.375rem;cursor:text}
@@ -202,6 +203,10 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .bmk-help ol{margin:.25rem 0;padding-inline-start:1.25rem;display:grid;gap:.375rem;color:var(--ink);font-size:var(--fs-m)}
 .bmk{display:inline-flex;align-items:center;cursor:grab}
 .fm>textarea{min-height:7rem}
+.fm .br.bsec{position:sticky;top:0;z-index:1;background:var(--paper);font-weight:600;border-bottom:1px solid var(--line);border-radius:0}
+.fm .br.bsec small{font-weight:400}
+.chip.ver{background:var(--goldbg);color:var(--gold);font-variant-numeric:tabular-nums}
+.vin{max-width:6.5rem}
 .kind{display:grid;gap:.5rem;padding:.625rem .75rem;border-radius:var(--r-ctl);background:var(--tintbg);font-size:var(--fs-m)}
 .kind p{margin:0;color:var(--ink)}
 .fm>div>input{width:100%}
@@ -325,12 +330,33 @@ const S={videos:new Map(),quests:new Map(),notes:new Map()};
 const QTYPES=['魔神任務','傳說任務','世界任務','邀約任務','活動任務'];
 const QSTAT=['未接','進行中','完成'];
 const VSTAT=['未開始','進行中','完成'];
-const REGIONS=['蒙德','璃月','稻妻','須彌','楓丹','納塔','挪德卡萊'];
+const REGIONS=['蒙德','璃月','稻妻','須彌','楓丹','納塔','挪德卡萊','至冬'];
 // 簡體標題也認得出地區
-const REGION_ALIAS={'蒙德':['蒙德'],'璃月':['璃月'],'稻妻':['稻妻'],'須彌':['須彌','须弥'],'楓丹':['楓丹','枫丹'],'納塔':['納塔','纳塔'],'挪德卡萊':['挪德卡萊','挪德卡莱']};
+const REGION_ALIAS={'蒙德':['蒙德'],'璃月':['璃月'],'稻妻':['稻妻'],'須彌':['須彌','须弥'],'楓丹':['楓丹','枫丹'],'納塔':['納塔','纳塔'],'挪德卡萊':['挪德卡萊','挪德卡莱'],'至冬':['至冬']};
 const guessRegion=t=>REGIONS.find(r=>REGION_ALIAS[r].some(a=>String(t||'').includes(a)))||'';
 const allRegions=()=>{const rs=new Set(REGIONS);S.videos.forEach(v=>v.region&&rs.add(v.region));S.quests.forEach(v=>v.region&&rs.add(v.region));return[...rs]};
 const regionSel=(v,cls='')=>`<select ${cls?`class="${cls}" `:''}data-f="region" aria-label="地區"><option value="">未分類</option>${[...new Set([...allRegions(),...(v?[v]:[])])].map(r=>`<option${r===v?' selected':''}>${esc(r)}</option>`).join('')}</select>`;
+// ===== 版本：標題開頭【5.2成就】→ 版本 5.2、類型「成就」；【月之六彩蛋】→ 6.5（月之一＝6.0）=====
+const CN_N={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+function parseTag(title){
+  const t=String(title||'');let ver='',cat='';
+  const m=t.match(/^\s*【([^】]{1,40})】/);
+  if(m){let x=m[1].trim();const v=x.match(/^(\d\.\d{1,2})/),y=x.match(/^月之([一二三四五六七八九十])/);
+    if(v){ver=v[1];x=x.slice(v[0].length)}else if(y){ver='6.'+(CN_N[y[1]]-1);x=x.slice(y[0].length)}
+    if(ver)cat=x.replace(/^[\s·・\-]+/,'').trim()}
+  if(!ver){const v=t.match(/(?:原神|版本)\s*(\d\.\d{1,2})/);if(v)ver=v[1]}
+  return{ver,cat};
+}
+// 自己改過就用自己的；沒改過就從標題讀
+const itemVer=it=>it.ver!=null?String(it.ver):parseTag(it.title).ver;
+const itemCat=it=>it.ver!=null?'':parseTag(it.title).cat;
+const verKey=v=>v?v.split('.').map(Number):[-1];
+const verCmp=(a,b)=>{const x=verKey(a),y=verKey(b);return(x[0]-y[0])||((x[1]||0)-(y[1]||0))};
+const allVers=k=>[...new Set([...S[k].values()].map(itemVer).filter(Boolean))].sort(verCmp);
+function verChip(it){const v=itemVer(it),c=itemCat(it);return v||c?`<span class="chip ver" title="版本">${esc([v,c].filter(Boolean).join(' · '))}</span>`:''}
+// 類型寫「魔神」「傳說」…就直接當任務類型
+const CAT_QTYPE=[['魔神任務',/魔神|主線|主线/],['傳說任務',/傳說|传说/],['邀約任務',/邀約|邀约/],['活動任務',/活動|活动/]];
+const catQtype=c=>(CAT_QTYPE.find(([,r])=>r.test(c||''))||[])[0]||'';
 // ===== 寶箱／神瞳計數：標題提到才顯示（已經記過數字的也會顯示）=====
 const CNT={chest:{name:'寶箱',kw:['寶箱','宝箱']},oc:{name:'神瞳',kw:['神瞳']}};
 const cntKinds=v=>Object.keys(CNT).filter(k=>CNT[k].kw.some(w=>String(v.title||'').includes(w))||(v.kinds||[]).includes(k)||(v[k]&&(v[k].got||v[k].total)));
@@ -359,7 +385,7 @@ const regionChips=(cur,act)=>REGIONS.map(r=>`<button type="button" class="rc" da
 const ORDER={'進行中':0,'未開始':1,'未接':1,'完成':2};
 let tab='videos';try{tab=localStorage.getItem('gnb-tab')||'videos'}catch(e){}
 if(!KINDS.includes(tab))tab='videos';
-let q='',fRegion='',fStat='',fTag='',adding=false,formErr='';
+let q='',fRegion='',fStat='',fTag='',fVer='',adding=false,formErr='';
 let draft={region:'',title:'',url:'',touched:false,msg:''}; // 新增影片表單的內容，重畫時不會消失
 let freshId=''; // 剛新增的卡片，下一次畫面更新時淡入一次
 let db=null,uid=null,mode='wait';
@@ -374,7 +400,8 @@ function biliUrl(bv,p,t){if(!/^BV[0-9A-Za-z]{10}$/.test(bv||''))return'';return'
 function parseBili(u){u=String(u);const m=u.match(/BV[0-9A-Za-z]{10}/),p=u.match(/[?&]p=(\d+)/),t=u.match(/[?&]t=(\d+)/),sp=u.match(/[?&]start_progress=(\d+)/);return{bv:m?m[0]:'',p:p?+p[1]:0,t:t?+t[1]:sp?Math.floor(sp[1]/1000):0}}
 // Bilibili「分享」複製出來的文字長這樣：【影片標題-哔哩哔哩】 https://b23.tv/xxx
 // 取最外層的【】，標題裡常常還有【原神】
-function shareTitle(u){const m=String(u).match(/【(.+)】/);return m?m[1].replace(/[-_]\s*(哔哩哔哩|bilibili).*$/i,'').trim():''}
+// 只認 Bilibili 分享文字「【標題-哔哩哔哩】 網址」；標題本身的【5.2成就】不算
+function shareTitle(u){const m=String(u).match(/【(.+?)[-_]\s*(?:哔哩哔哩|嗶哩嗶哩|bilibili)[^】]*】/i);return m?m[1].trim():''}
 // 向 Bilibili 讀影片標題（用 JSONP，本機開檔也能用）
 const titleCache={},pageCache={},pageTried={},infoCache={},seasonCache={}; // seasonCache：影片所屬合集的影片清單 // infoCache：簡介、分P名稱，用來判斷是寶箱還是任務 // pageCache：每支影片有幾個P
 function fetchTitle(bv){
@@ -382,7 +409,7 @@ function fetchTitle(bv){
   return new Promise((res,rej)=>{
     const cb='__bili_'+newId(),s=document.createElement('script');
     const done=(v,err)=>{clearTimeout(tm);window[cb]=()=>{};s.remove();err?rej(err):res(v)};
-    window[cb]=d=>{const t=d&&d.code===0&&d.data&&d.data.title;if(t){titleCache[bv]=t;const n=d.data.videos||(d.data.pages||[]).length;if(n)pageCache[bv]=n;infoCache[bv]={desc:String(d.data.desc||''),parts:(d.data.pages||[]).map(x=>String(x.part||''))};const us=d.data.ugc_season;if(us&&Array.isArray(us.sections)){const eps=us.sections.flatMap(x=>x.episodes||[]).map(e=>({bv:e.bvid,title:String(e.title||(e.arc&&e.arc.title)||'')})).filter(e=>/^BV/.test(e.bv||''));if(eps.length)seasonCache[bv]={title:String(us.title||''),eps}}done(t)}else done(null,new Error((d&&d.message)||'no title'))};
+    window[cb]=d=>{const t=d&&d.code===0&&d.data&&d.data.title;if(t){titleCache[bv]=t;const n=d.data.videos||(d.data.pages||[]).length;if(n)pageCache[bv]=n;infoCache[bv]={desc:String(d.data.desc||''),parts:(d.data.pages||[]).map(x=>String(x.part||''))};const us=d.data.ugc_season;if(us&&Array.isArray(us.sections)){const eps=us.sections.flatMap(x=>(x.episodes||[]).map(e=>({bv:e.bvid,sec:String(x.title||''),title:String(e.title||(e.arc&&e.arc.title)||'')}))).filter(e=>/^BV/.test(e.bv||''));if(eps.length)seasonCache[bv]={title:String(us.title||''),eps}}done(t)}else done(null,new Error((d&&d.message)||'no title'))};
     s.onerror=()=>done(null,new Error('network'));
     const tm=setTimeout(()=>done(null,new Error('timeout')),8000);
     s.src='https://api.bilibili.com/x/web-interface/view?bvid='+encodeURIComponent(bv)+'&jsonp=jsonp&callback='+cb;
@@ -421,12 +448,12 @@ const KIND_KW={
   quest:['任務','任务','邀約','邀约','成就']};
 const QTYPE_KW=[['魔神任務',['魔神任務','魔神任务','主線','主线']],['傳說任務',['傳說任務','传说任务']],['邀約任務',['邀約','邀约']],['活動任務',['活動任務','活动任务','限時活動','限时活动']],['世界任務',['世界任務','世界任务','隱藏任務','隐藏任务']]];
 const countKw=(t,ws)=>ws.reduce((n,w)=>n+(String(t).split(w).length-1),0);
-function classify(title,bv){
-  const info=infoCache[bv]||{desc:'',parts:[]},rest=info.desc+'\n'+info.parts.join('\n'),all=title+'\n'+rest;
+function classify(title,bv,hint=''){
+  const info=infoCache[bv]||{desc:'',parts:[]},rest=info.desc+'\n'+info.parts.join('\n')+'\n'+hint,all=title+'\n'+rest;
   const score=k=>countKw(title,KIND_KW[k])*3+countKw(rest,KIND_KW[k]);
   const c=score('chest'),q=score('quest');
   const kind=!c&&!q?'':c>q?'chest':q>c?'quest':'both';
-  const qtype=(QTYPE_KW.find(([,ws])=>countKw(all,ws))||['世界任務'])[0];
+  const qtype=catQtype(parseTag(title).cat)||(QTYPE_KW.find(([,ws])=>countKw(all,ws))||['世界任務'])[0];
   const kinds=Object.keys(CNT).filter(k=>countKw(all,CNT[k].kw)); // 要打開哪些計數（寶箱、神瞳）
   if(kind&&kind!=='quest'&&!kinds.length)kinds.push('chest');
   return{kind,qtype,kinds};
@@ -437,7 +464,8 @@ const opts=(arr,v)=>arr.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option
 // ===== 儲存：雲端資料庫優先，瀏覽器暫存為備援 =====
 const LS='gnb-v1';
 function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');KINDS.forEach(k=>(o[k]||[]).forEach(x=>x&&x.id&&S[k].set(x.id,x)))}catch(e){}}
-function lsSave(){try{const o={};KINDS.forEach(k=>o[k]=[...S[k].values()]);localStorage.setItem(LS,JSON.stringify(o))}catch(e){}}
+let bulk=false; // 大量匯入時先不要每筆都存，最後存一次
+function lsSave(){if(bulk)return;try{const o={};KINDS.forEach(k=>o[k]=[...S[k].values()]);localStorage.setItem(LS,JSON.stringify(o))}catch(e){}}
 const path=k=>'data/users/'+uid+'/lists/'+k;
 const timers={};
 function save(k,it,delay=0,touch=true){if(touch)it.updated=Date.now();S[k].set(it.id,it);lsSave();clearTimeout(timers[it.id]);
@@ -488,9 +516,11 @@ function tools(){
   if(tab==='videos'){
     const rs=allRegions();
     h+=`<select id="fRegion" aria-label="地區"><option value="">全部地區</option>${rs.map(r=>`<option${r===fRegion?' selected':''}>${esc(r)}</option>`).join('')}</select>
-    <select id="fStat" aria-label="狀態"><option value="">全部狀態</option>${opts(VSTAT,fStat)}</select><button class="btn pri" data-act="add">＋ 新增影片</button>`;
+    ${verSel()}<select id="fStat" aria-label="狀態"><option value="">全部狀態</option>${opts(VSTAT,fStat)}</select><button class="btn pri" data-act="add">＋ 新增影片</button>`;
   }else if(tab==='quests'){
-    h+=`<select id="fStat" aria-label="狀態"><option value="">全部狀態</option>${opts(QSTAT,fStat)}</select><button class="btn pri" data-act="add">＋ 新增任務</button>`;
+    const rs=allRegions();
+    h+=`<select id="fRegion" aria-label="地區"><option value="">全部地區</option>${rs.map(r=>`<option${r===fRegion?' selected':''}>${esc(r)}</option>`).join('')}</select>
+    ${verSel()}<select id="fStat" aria-label="狀態"><option value="">全部狀態</option>${opts(QSTAT,fStat)}</select><button class="btn pri" data-act="add">＋ 新增任務</button>`;
   }else{
     const ts=[...new Set([...REGIONS,...[...S.notes.values()].flatMap(n=>n.tags||[])])];
     h+=`<select id="fTag" aria-label="標籤"><option value="">全部標籤</option>${ts.map(t=>`<option${t===fTag?' selected':''}>${esc(t)}</option>`).join('')}</select><button class="btn pri" data-act="add-note">＋ 新增筆記</button>`;
@@ -498,11 +528,14 @@ function tools(){
   T.innerHTML=h;
 }
 
+function verSel(){const vs=allVers(tab);if(!vs.length&&!fVer)return'';
+  return`<select id="fVer" aria-label="版本"><option value="">全部版本</option>${vs.map(v=>`<option value="${esc(v)}"${v===fVer?' selected':''}>${esc(v)} 版</option>`).join('')}<option value="-"${fVer==='-'?' selected':''}>沒寫版本</option></select>`}
 function filtered(){
   const s=q.trim().toLowerCase();
   let a=[...S[tab].values()].filter(it=>{
-    if(s&&![it.title,it.region,it.note,it.body,(it.tags||[]).join(' '),it.type].join(' ').toLowerCase().includes(s))return false;
-    if(tab==='videos'&&fRegion&&it.region!==fRegion)return false;
+    if(s&&![it.title,it.region,it.note,it.body,(it.tags||[]).join(' '),it.type,itemVer(it)].join(' ').toLowerCase().includes(s))return false;
+    if(tab!=='notes'&&fRegion&&it.region!==fRegion)return false;
+    if(tab!=='notes'&&fVer&&(fVer==='-'?!!itemVer(it):itemVer(it)!==fVer))return false;
     if(tab!=='notes'&&fStat&&it.st!==fStat)return false;
     if(tab==='notes'&&fTag&&!(it.tags||[]).includes(fTag))return false;
     return true});
@@ -514,7 +547,7 @@ function linkHtml(it){const u=biliUrl(it.bv,it.p,it.t);return u?`<a class="go" d
 
 function vCard(v){
   return`<article class="card${v.st==='完成'?' done':''}${v.id===freshId?' new':''}" data-k="videos" data-id="${esc(v.id)}">
-  <header>${regionSel(v.region,'chip')}<select class="chip" data-f="st" aria-label="狀態">${opts(VSTAT,v.st)}</select></header>
+  <header>${regionSel(v.region,'chip')}<select class="chip" data-f="st" aria-label="狀態">${opts(VSTAT,v.st)}</select>${verChip(v)}</header>
   <label class="ttw"><input class="tt" data-f="title" value="${esc(v.title)}" placeholder="影片標題（點這裡修改）" aria-label="影片標題"><span class="pen" aria-hidden="true">✎</span></label>
   <div class="body"><div>
   <div class="row">
@@ -526,7 +559,7 @@ function vCard(v){
   <div class="more">
   <label class="upd"><span>⏱ 一鍵存目前時間</span><input data-upd placeholder="貼上含時間的影片網址，分P和時間自動更新" autocomplete="off"></label>
   <p class="msg" data-umsg hidden></p>
-  <div class="row"><label>Bilibili 網址或 BV 號<input data-f="bv" value="${esc(v.bv)}" placeholder="貼上網址"></label>${v.bv?`<button class="btn sm" data-act="fetch-title">讀取標題</button>`:''}</div>
+  <div class="row"><label>版本<input data-f="ver" class="vin" value="${esc(itemVer(v))}" placeholder="例：5.2" inputmode="decimal"></label><label>Bilibili 網址或 BV 號<input data-f="bv" value="${esc(v.bv)}" placeholder="貼上網址"></label>${v.bv?`<button class="btn sm" data-act="fetch-title">讀取標題</button>`:''}</div>
   <p class="msg" data-msg hidden></p>
   </div></div>
   <textarea data-f="note" placeholder="備註：跳過的寶箱、要先解的任務…" aria-label="備註">${esc(v.note)}</textarea></div>
@@ -536,10 +569,10 @@ function vCard(v){
 function qCard(x){
   const vs=[...S.videos.values()];
   return`<article class="card${x.st==='完成'?' done':''}${x.id===freshId?' new':''}" data-k="quests" data-id="${esc(x.id)}">
-  <header><span class="chip">${esc(x.type||'任務')}</span><select class="chip" data-f="st" aria-label="狀態">${opts(QSTAT,x.st)}</select></header>
+  <header><span class="chip">${esc(x.type||'任務')}</span><select class="chip" data-f="st" aria-label="狀態">${opts(QSTAT,x.st)}</select>${verChip(x)}</header>
   <label class="ttw"><input class="tt" data-f="title" value="${esc(x.title)}" placeholder="任務名稱（點這裡修改）" aria-label="任務名稱"><span class="pen" aria-hidden="true">✎</span></label>
   <div class="body"><div>
-  <div class="row"><label>類型<select data-f="type">${opts(QTYPES,x.type)}</select></label><label>地區${regionSel(x.region)}</label></div>
+  <div class="row"><label>類型<select data-f="type">${opts(QTYPES,x.type)}</select></label><label>地區${regionSel(x.region)}</label><label>版本<input data-f="ver" class="vin" value="${esc(itemVer(x))}" placeholder="例：5.2" inputmode="decimal"></label></div>
   <div class="row"><label>相關影片<select data-f="vid"><option value="">（無）</option>${vs.map(v=>`<option value="${esc(v.id)}"${v.id===x.vid?' selected':''}>${esc((v.region?v.region+'－':'')+(v.title||'未命名'))}</option>`).join('')}</select></label></div>
   <div class="row"><label>攻略影片網址<input data-f="bv" value="${esc(x.bv)}" placeholder="卡關時存 Bilibili 網址"></label><label>時間<input data-f="t" value="${fmt(x.t)}"></label>${x.bv?linkHtml(x):''}</div></div>
   <textarea data-f="note" placeholder="前置條件、卡關的地方、獎勵…" aria-label="備註">${esc(x.note)}</textarea></div>
@@ -557,33 +590,35 @@ function nCard(n){
 }
 
 // ===== 批量匯入：一次貼很多網址，或用書籤按鈕從 Bilibili 清單頁複製 =====
-const BMK='javascript:'+encodeURIComponent(`(()=>{const m=new Map();document.querySelectorAll('a[href*="BV"]').forEach(a=>{const b=(a.href.match(/BV[0-9A-Za-z]{10}/)||[])[0];if(!b)return;const t=(a.title||a.textContent||'').trim().replace(/\\s+/g,' ');const sc=(a.title?1000:0)+t.length;const o=m.get(b);if(!o||sc>o.sc)m.set(b,{t,sc})});if(!m.size){alert('這頁找不到影片。先往下捲到清單最底，讓影片都載入，再按一次。');return}const s=[...m].map(([b,o])=>b+' '+o.t).join('\\n');const ok=()=>alert('已複製 '+m.size+' 支影片。回到原神記事本的「批量匯入」貼上。');(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(ok,()=>prompt('請按 Ctrl+C 複製下面的文字：',s))})()`);
+const BMK='javascript:'+encodeURIComponent(`(()=>{const st=window.__INITIAL_STATE__||{},us=(st.videoData&&st.videoData.ugc_season)||st.sectionsInfo;let out='',n=0,msg;if(us&&Array.isArray(us.sections)){us.sections.forEach(x=>{out+='## '+(x.title||'')+'\\n';(x.episodes||[]).forEach(e=>{if(!e.bvid)return;out+=e.bvid+' '+String(e.title||(e.arc&&e.arc.title)||'').replace(/\\s+/g,' ')+'\\n';n++})});msg='已複製合集「'+(us.title||'')+'」全部 '+n+' 支影片（含分類）。'}else{const m=new Map();document.querySelectorAll('a[href*="BV"]').forEach(a=>{const b=(a.href.match(/BV[0-9A-Za-z]{10}/)||[])[0];if(!b)return;const t=(a.title||a.textContent||'').trim().replace(/\\s+/g,' ');const sc=(a.title?1000:0)+t.length;const o=m.get(b);if(!o||sc>o.sc)m.set(b,{t,sc})});m.forEach((o,b)=>{out+=b+' '+o.t+'\\n';n++});msg='已複製這一頁 '+n+' 支影片。\\n\\n合集有好幾頁的話：打開合集裡任何一支影片，在影片頁按這個書籤，可以一次複製全部。'}if(!n){alert('這頁找不到影片。請打開合集裡任何一支影片，在影片頁再按一次。');return}const ok=()=>alert(msg+'\\n回到原神記事本的「批量匯入」貼上。');(navigator.clipboard?navigator.clipboard.writeText(out):Promise.reject()).then(ok,()=>prompt('請按 Ctrl+C 複製下面的文字：',out))})()`);
 let batch={text:'',rows:[]};
 function batchForm(){return`<form class="fm" id="fm"><h2>批量匯入</h2>
   <p>貼上很多影片網址、BV 號，或用下面的書籤按鈕從 Bilibili 清單頁複製的文字。每支影片會自動讀標題，判斷是寶箱影片還是任務。</p>
   <textarea name="batch" placeholder="一行一支，例如：&#10;https://www.bilibili.com/video/BV…&#10;https://www.bilibili.com/video/BV…">${esc(batch.text)}</textarea>
   <div id="bt-rows">${batchRowsHtml()}</div>
-  <div><span class="lb">地區（全部設成同一個；不選就依標題自動猜）</span><div class="rcs">${regionChips([draft.region],'pick-region')}</div>
+  <div><span class="lb">地區（全部設成同一個；不選就依合集分類、標題自動判斷）</span><div class="rcs">${regionChips([draft.region],'pick-region')}</div>
   <input name="region" list="regions" value="${esc(draft.region)}" placeholder="不選就自動猜" aria-label="地區"></div>
-  <details class="bmk-help"><summary>從 Bilibili 清單頁一鍵複製（電腦版）</summary>
-    <ol><li>把這個按鈕<b>拖到</b>瀏覽器的書籤列：<a class="btn bmk" href="${esc(BMK)}">📋 複製 Bilibili 清單</a></li>
-    <li>打開 Bilibili 的合集、收藏夾或清單頁，往下捲到最底，讓影片都載入</li>
-    <li>按書籤列上的「📋 複製 Bilibili 清單」</li>
+  <details class="bmk-help"><summary>從 Bilibili 合集一鍵複製全部（電腦版）</summary>
+    <ol><li>把這個按鈕<b>拖到</b>瀏覽器的書籤列（只要做一次）：<a class="btn bmk" href="${esc(BMK)}">📋 複製 Bilibili 清單</a></li>
+    <li>打開合集裡<b>任何一支影片</b>的播放頁</li>
+    <li>按書籤列上的「📋 複製 Bilibili 清單」，整個合集會連分類一起複製</li>
     <li>回到這裡，貼到上面的框</li></ol>
-    <p class="lb">清單有好幾頁的話，每一頁按一次再貼上，重複的會自動跳過。</p></details>
+    <p class="lb">在收藏夾或清單頁按的話，只會複製畫面上那一頁。重複的會自動跳過。</p></details>
   <div class="tools" style="margin:0"><button type="button" class="btn pri" data-act="batch-import" id="bt-go">${batchBtnLabel()}</button><button type="button" class="btn" data-act="batch-back">改回一支一支新增</button><button type="button" class="btn" data-act="add-cancel">取消</button></div></form>`}
 const hasBv=bv=>[...S.videos.values(),...S.quests.values()].some(x=>x.bv===bv);
-function classRow(r){if(r.manual)return;const c=classify(r.title||'',r.bv);r.kind=c.kind;r.qtype=c.qtype;r.kinds=c.kinds;r.to=c.kind==='quest'?'q':'v'}
+function classRow(r){if(r.manual)return;const c=classify(r.title||'',r.bv,r.sec||'');r.kind=c.kind;r.qtype=c.qtype;r.kinds=c.kinds;r.to=c.kind==='quest'?'q':'v'}
 // 從貼上的文字找出所有 BV 號（照順序、不重複）；同一行的其他文字當標題
+const seasonText=eps=>{let sec=null;return eps.map(e=>(e.sec!==sec?(sec=e.sec,'## '+sec+'\n'):'')+e.bv+' '+e.title).join('\n')};
 function parseBatch(){
-  const seen=new Set(),old=new Map(batch.rows.map(r=>[r.bv,r])),rows=[];
-  String(batch.text).split(/\n/).forEach(line=>{const ms=line.match(/BV[0-9A-Za-z]{10}/g);if(!ms)return;
+  const seen=new Set(),old=new Map(batch.rows.map(r=>[r.bv,r])),rows=[];let sec='';
+  String(batch.text).split(/\n/).forEach(line=>{const h=line.match(/^\s*##\s*(.+)/);if(h){sec=h[1].trim();return}
+    const ms=line.match(/BV[0-9A-Za-z]{10}/g);if(!ms)return;
     ms.forEach(bv=>{if(seen.has(bv))return;seen.add(bv);
       let t=shareTitle(line)||(ms.length===1?line.replace(/https?:\/\/\S+/g,'').replace(bv,'').replace(/\s+/g,' ').trim():'');
       if(/^[\d:\s.萬万]*$/.test(t))t='';
       let r=old.get(bv);
-      if(!r){r={bv,title:t||titleCache[bv]||'',dup:hasBv(bv)};r.on=!r.dup}else if(t&&!r.title)r.title=t;
-      rows.push(r)})});
+      if(!r){r={bv,title:t||titleCache[bv]||'',dup:hasBv(bv)};r.on=!r.dup;if(r.title)r.tried=1}else if(t&&!r.title)r.title=t;
+      r.sec=sec;rows.push(r)})});
   batch.rows=rows;rows.forEach(classRow);drawBatch();queueBatch();
 }
 // 一支一支讀標題、簡介（判斷更準，也知道P數）；讀不到就用貼上的標題
@@ -595,17 +630,21 @@ async function queueBatch(){if(bq)return;bq=true;
   bq=false}
 function batchRowsHtml(){const R=batch.rows;if(!R.length)return'<p class="lb">還沒找到 BV 號。</p>';
   const left=R.filter(r=>!r.tried).length;
-  return`<p class="lb">找到 ${R.length} 支${left?`，讀取標題中…（還剩 ${left} 支）`:''}。勾選要匯入的，右邊可以改存到哪裡。</p><div class="brs">${R.map((r,i)=>`<label class="br${r.dup?' dup':''}"><input type="checkbox" data-bi="${i}"${r.on?' checked':''}><span class="bt">${esc(r.title||r.bv)}${r.dup?' <small>已在記事本</small>':''}</span><select data-bk="${i}" aria-label="存到"><option value="v"${r.to!=='q'?' selected':''}>${r.kind==='chest'||r.kind==='both'?'🧭 寶箱影片':'影片'}</option><option value="q"${r.to==='q'?' selected':''}>📜 任務</option></select></label>`).join('')}</div>`}
+  return`<p class="lb">找到 ${R.length} 支${left?`，讀取標題中…（還剩 ${left} 支）`:''}。勾選要匯入的，右邊可以改存到哪裡。</p><div class="brs">${R.map((r,i)=>`${r.sec&&(i===0||R[i-1].sec!==r.sec)?secHead(r.sec):''}<label class="br${r.dup?' dup':''}"><input type="checkbox" data-bi="${i}"${r.on?' checked':''}><span class="bt">${esc(r.title||r.bv)}${r.dup?' <small>已在記事本</small>':''}</span><select data-bk="${i}" aria-label="存到"><option value="v"${r.to!=='q'?' selected':''}>${r.kind==='chest'||r.kind==='both'?'🧭 寶箱影片':'影片'}</option><option value="q"${r.to==='q'?' selected':''}>📜 任務</option></select></label>`).join('')}</div>`}
+function secHead(sec){const rs=batch.rows.filter(r=>r.sec===sec),on=rs.filter(r=>r.on).length,g=guessRegion(sec);
+  return`<label class="br bsec"><input type="checkbox" data-bsec="${esc(sec)}"${on===rs.length?' checked':''}${on&&on<rs.length?' data-mixed':''}><span class="bt">${esc(sec)}<small> ${on}/${rs.length} 支${g?` → ${esc(g)}`:''}</small></span></label>`}
 function batchBtnLabel(){const on=batch.rows.filter(r=>r.on),nq=on.filter(r=>r.to==='q').length,nv=on.length-nq,wait=on.some(r=>!r.title);return on.length?`匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}${wait?'（標題會自動補上）':''}`:'匯入'}
-function drawBatch(){const d=$('#bt-rows');if(d)d.innerHTML=batchRowsHtml();const g=$('#bt-go');if(g){g.textContent=batchBtnLabel();g.disabled=!batch.rows.some(r=>r.on)}}
+function drawBatch(){const d=$('#bt-rows'),b=$('#fm .brs'),st=b?b.scrollTop:0;if(d){d.innerHTML=batchRowsHtml();const b2=$('#fm .brs');if(b2)b2.scrollTop=st;d.querySelectorAll('[data-mixed]').forEach(x=>x.indeterminate=true)}const g=$('#bt-go');if(g){g.textContent=batchBtnLabel();g.disabled=!batch.rows.some(r=>r.on)}}
 function batchImport(){
   const sel=batch.rows.filter(r=>r.on);if(!sel.length)return;
   const base=Date.now(),wait=sel.filter(r=>!r.title).length;let nv=0,nq=0;
-  sel.forEach((r,i)=>{const title=r.title||r.bv,region=draft.region.trim()||guessRegion(title)||'';let k,it;
+  bulk=true;
+  sel.forEach((r,i)=>{const title=r.title||r.bv,region=draft.region.trim()||guessRegion(r.sec)||guessRegion(title)||'';let k,it;
     if(r.to==='q'){k='quests';it={id:newId(),title,type:r.qtype||'世界任務',region,st:'未接',vid:'',bv:r.bv,p:1,t:0,note:''};nq++}
     else{k='videos';it={id:newId(),region,title,bv:r.bv,p:1,t:0,pages:pageCache[r.bv],kinds:r.kind&&r.kind!=='quest'?r.kinds:[],st:'未開始',note:''};nv++}
     save(k,it);it.updated=base-i}); // 照清單順序排
-  lsSave();adding=false;batch={text:'',rows:[]};draft={region:'',title:'',url:'',touched:false,msg:'',cls:null};formErr='';
+  bulk=false;lsSave();adding=false;batch={text:'',rows:[]};draft={region:'',title:'',url:'',touched:false,msg:'',cls:null};formErr='';
+  if(nq&&!nv){tab='quests';try{localStorage.setItem('gnb-tab',tab)}catch(e){}}
   render();toast(`已匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}${wait?`，${wait} 個標題讀取中，會自動補上`:''}`);
 }
 function addForm(){
@@ -712,14 +751,18 @@ main.addEventListener('input',e=>{
   }
   const f=el.dataset.f;if(!f)return;const{k,it}=ctx(el);if(!it)return;
   if(['title','note','body','region'].includes(f)){it[f]=el.value;save(k,it,700)}
+  else if(f==='ver'){it.ver=el.value.trim();save(k,it,700)}
   else if(f==='tags'){it.tags=[...new Set([...(it.tags||[]).filter(t=>REGIONS.includes(t)),...el.value.split(/[\s,，、]+/).filter(Boolean)])];save(k,it,700)}
 });
 main.addEventListener('change',e=>{
   const el=e.target;
+  if(el.dataset.f==='ver'){const c=el.closest('.card'),{it}=ctx(el);if(c&&it){const o=c.querySelector('header .ver'),h=verChip(it);if(o)o.outerHTML=h||'';else if(h)c.querySelector('header').insertAdjacentHTML('beforeend',h)}renderSoon();return}
   if(el.dataset.bi!=null){const r=batch.rows[+el.dataset.bi];if(r)r.on=el.checked;drawBatch();return}
+  if(el.dataset.bsec!=null){const st=$('#fm .brs').scrollTop;batch.rows.forEach(r=>{if(r.sec===el.dataset.bsec&&(!r.dup||!el.checked))r.on=el.checked});drawBatch();const b=$('#fm .brs');if(b)b.scrollTop=st;return}
   if(el.dataset.bk!=null){const r=batch.rows[+el.dataset.bk];if(r){r.to=el.value;r.manual=true}drawBatch();return}
   if(el.id==='fRegion'){fRegion=el.value;renderList();return}
   if(el.id==='fStat'){fStat=el.value;renderList();return}
+  if(el.id==='fVer'){fVer=el.value;renderList();return}
   if(el.id==='fTag'){fTag=el.value;renderList();return}
   if(el.dataset.cg||el.dataset.ct){const{c,k,it}=ctx(el);if(!it)return;const n=parseInt(el.value,10)||0;
     el.dataset.cg?setCnt(c,k,it,el.dataset.cg,n,null):setCnt(c,k,it,el.dataset.ct,null,n);return}
@@ -757,13 +800,13 @@ document.addEventListener('click',e=>{
   const th=e.target.closest('[data-theme-opt]');if(th){setTheme(th.dataset.themeOpt);return}
   const bm=e.target.closest('[data-bk-mode]');if(bm){SET.mode=bm.dataset.bkMode;SET.snooze=0;saveSet();refreshBackupUI();autoTick();$('#st-msg').textContent='';return}
   const tb=e.target.closest('[data-tab]');
-  if(tb){tab=tb.dataset.tab;adding=false;fStat='';fRegion='';fTag='';try{localStorage.setItem('gnb-tab',tab)}catch(err){}render();return}
+  if(tb){tab=tb.dataset.tab;adding=false;fStat='';fRegion='';fTag='';fVer='';try{localStorage.setItem('gnb-tab',tab)}catch(err){}render();return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='add'){adding=true;formErr='';draft={region:fRegion,title:'',url:'',touched:false,msg:'',cls:null};lastBv='';renderList();const i=$('#fm input,#fm select');if(i)i.focus();return}
   if(a==='add-cancel'){adding=false;formErr='';batch={text:'',rows:[]};renderList();return}
   if(a==='batch-open'){draft.mode='batch';batch={text:'',rows:[]};formErr='';renderList();const t=$('#fm [name=batch]');if(t)t.focus();return}
   if(a==='batch-back'){draft.mode='';renderList();return}
-  if(a==='batch-season'){const sz=seasonCache[lastBv];if(!sz)return;draft.mode='batch';batch={text:sz.eps.map(x=>x.bv+' '+x.title).join('\n'),rows:[]};renderList();parseBatch();return}
+  if(a==='batch-season'){const sz=seasonCache[lastBv];if(!sz)return;draft.mode='batch';batch={text:seasonText(sz.eps),rows:[]};renderList();parseBatch();return}
   if(a==='batch-import'){batchImport();return}
   if(a==='add-as-quest'){const r=parseBili(draft.url);if(!r.bv){formErr='找不到 BV 號，請貼上完整的影片網址。';renderList();return}
     const it={id:newId(),title:draft.title.trim()||titleCache[r.bv]||r.bv,type:(draft.cls&&draft.cls.qtype)||'世界任務',region:draft.region.trim(),st:'未接',vid:'',bv:r.bv,p:r.p||1,t:r.t||0,note:''};
