@@ -236,6 +236,7 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .btn.danger{color:var(--warn);border-color:var(--warn)}
 .btn.danger.fill{background:var(--warn);color:var(--paper);border-color:transparent}
 @media(hover:hover){.btn.danger:hover{background:color-mix(in srgb,var(--paper),var(--warn) 10%)}.btn.danger.fill:hover{background:color-mix(in srgb,var(--warn),var(--ink) 12%)}}
+#ach-text{min-height:5rem;width:100%;margin-block:.5rem}
 .wipe-q{margin:0;flex-basis:100%;font-size:var(--fs-m);color:var(--ink)}
 /* 上方的備份提醒列 */
 .bkbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;margin-bottom:1rem;padding:.625rem .75rem .625rem 1rem;border-radius:var(--r-box);background:var(--tintbg);color:var(--ink);font-size:var(--fs-m)}
@@ -304,6 +305,15 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
       <div class="acts"><button class="btn pri" data-act="backup-now">立即備份</button><button class="btn" data-act="import-file">從備份檔匯入</button></div>
       <p class="msg" id="st-msg" role="status"></p>
       <input type="file" id="st-file" accept=".json,application/json" hidden>
+    </div></section>
+    <section class="grp"><h3>成就</h3><div class="box">
+      <p class="st-note">匯入遊戲成就，已經拿到成就的任務和影片會自動改成「完成」。支援椰羊（cocogoat）、胡桃工具箱等匯出的 UIAF 成就檔（.json），也可以貼上成就名稱，一行一個。</p>
+      <div class="acts"><button class="btn" data-act="ach-file">🏆 選擇成就檔…</button></div>
+      <input type="file" id="ach-file" accept=".json,.txt,application/json,text/plain" hidden>
+      <details><summary>或貼上成就資料</summary>
+        <textarea id="ach-text" placeholder="貼上 UIAF 成就檔的內容，或成就名稱（一行一個）"></textarea>
+        <div class="acts"><button class="btn" data-act="ach-paste">匯入貼上的成就</button></div></details>
+      <p class="msg" id="ach-msg" role="status"></p>
     </div></section>
     <section class="grp"><h3>資料</h3><div class="box">
       <p class="st-note">刪除這個瀏覽器裡的全部影片、任務和筆記。外觀、備份設定，以及已經存到資料夾或下載的備份檔都不會被刪。</p>
@@ -829,6 +839,8 @@ document.addEventListener('click',e=>{
   if(a==='pick-dir'){pickDir().then(say);return}
   if(a==='grant-dir'){grantDir().then(say);return}
   if(a==='import-file'){$('#st-file').click();return}
+  if(a==='ach-file'){$('#ach-file').click();return}
+  if(a==='ach-paste'){const m=$('#ach-msg');m.textContent='讀取中…';importAch($('#ach-text').value).then(r=>{m.textContent=r;if(/改成完成/.test(r))$('#ach-text').value=''});return}
   if(a==='snooze'){SET.snooze=Date.now()+864e5;saveSet();refreshBanner();return}
   if(a==='export'){exportData();return}
   if(a==='import'){importData();return}
@@ -845,6 +857,49 @@ document.addEventListener('click',e=>{
   }
 });
 
+// ===== 匯入成就：已拿到的成就 → 對應的任務、影片改成「完成」=====
+// 成就編號和名稱的對照表，來自 Snap.Metadata（胡桃工具箱的開源資料），讀一次後存在瀏覽器 7 天
+const ACH_URL='https://raw.githubusercontent.com/DGP-Studio/Snap.Metadata/main/Genshin/CHS/Achievement.json',ACH_LS='gnb-ach';
+const normName=x=>String(x||'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+async function achTable(){
+  let c=null;try{c=JSON.parse(localStorage.getItem(ACH_LS)||'null')}catch(e){}
+  if(c&&Date.now()-c.at<7*864e5)return c.list;
+  try{const a=await fetch(ACH_URL).then(r=>{if(!r.ok)throw 0;return r.json()});
+    const list=a.map(x=>[x.Id,String(x.Title||''),String(x.Description||'')]);
+    try{localStorage.setItem(ACH_LS,JSON.stringify({at:Date.now(),list}))}catch(e){}
+    return list}
+  catch(e){if(c)return c.list;throw new Error('讀不到成就名稱表（需要網路）')}
+}
+// 讀匯入的內容：UIAF（status 2、3＝已完成）、成就編號清單，或成就名稱（一行一個）
+function achInput(text){
+  const t=String(text||'').trim();if(!t)return null;
+  try{const j=JSON.parse(t);const L=Array.isArray(j)?j:Array.isArray(j.list)?j.list:null;
+    if(L){const ids=L.filter(x=>typeof x==='number'||(x&&(x.status==null||x.status>=2))).map(x=>typeof x==='number'?x:+x.id).filter(Boolean);return{ids,names:[]}}
+    return{bad:true}}catch(e){}
+  return{ids:[],names:t.split(/\n/).map(x=>x.trim()).filter(Boolean)};
+}
+// 任務或影片的標題 → 要看哪些成就：有《》就看《》裡的；沒有就看任務名稱（去掉【】和 / 後面的說明）
+const achNames=title=>[...String(title).matchAll(/《([^》]+)》/g)].map(m=>m[1]);
+const questCore=title=>String(title).replace(/^\s*【[^】]*】\*?/,'').split(/[\/／(（]/)[0].trim();
+async function importAch(text){
+  const inp=achInput(text);if(!inp)return'沒有內容。';if(inp.bad)return'看不懂這個檔案。請用 UIAF 格式的成就檔（椰羊、胡桃工具箱可以匯出），或貼上成就名稱，一行一個。';
+  let table=[];try{table=await achTable()}catch(e){if(inp.ids.length)return e.message+'，請連上網路再試一次。'}
+  const done=new Set(inp.names.map(normName)),doneQ=new Set();let n=inp.names.length;
+  if(inp.ids.length){const ids=new Set(inp.ids);n=0;table.forEach(([id,ti])=>{if(ids.has(id)){done.add(normName(ti));n++}})}
+  // 成就說明寫「完成「任務名」」的，任務名也算完成
+  table.forEach(([,ti,d])=>{if(!done.has(normName(ti)))return;const m=d.match(/^完成(?:了)?「([^」]+)」/);if(m)doneQ.add(normName(m[1]))});
+  if(!done.size)return'沒有讀到已完成的成就。請確認是 UIAF 成就檔，或一行一個成就名稱。';
+  const changed=[];let already=0;
+  ['quests','videos'].forEach(k=>S[k].forEach(it=>{
+    const ns=achNames(it.title),core=normName(questCore(it.title));
+    const hit=ns.length?ns.every(x=>done.has(normName(x))):!!core&&(done.has(core)||doneQ.has(core));
+    if(!hit)return;if(it.st==='完成'){already++;return}
+    changed.push([k,it,it.st]);it.st='完成'}));
+  bulk=true;changed.forEach(([k,it])=>save(k,it));bulk=false;lsSave();render();
+  const msg=`讀到 ${n} 個已完成的成就，${changed.length} 個任務／影片改成完成${already?`（另外 ${already} 個本來就是完成）`:''}。`;
+  if(changed.length){closeSettings();toast(msg,()=>{bulk=true;changed.forEach(([k,it,st])=>{it.st=st;save(k,it)});bulk=false;lsSave();render();toast('已復原')},10000)}
+  return changed.length||already?msg:msg+'標題裡要有成就名稱（例如《勇者的歸途》）或任務名稱才對得到。';
+}
 // ===== 刪除全部資料（設定裡）：先留一份在記憶體，10 秒內可以復原 =====
 function wipeAll(backupMsg){
   const snap={};KINDS.forEach(k=>{snap[k]=[...S[k].values()];[...S[k].keys()].forEach(id=>remove(k,id))});
@@ -972,6 +1027,7 @@ $('#settings').addEventListener('click',e=>{if(e.target===e.currentTarget)closeS
 $('#settings').addEventListener('change',e=>{
   if(e.target.id==='st-every'){SET.every=+e.target.value;saveSet();refreshBackupUI();autoTick()}
   if(e.target.id==='st-days'){SET.days=+e.target.value;saveSet();refreshBackupUI()}
+  if(e.target.id==='ach-file'){const f=e.target.files[0];if(!f)return;const m=$('#ach-msg');m.textContent='讀取中…';f.text().then(importAch).then(r=>{m.textContent=r;e.target.value=''});return}
   if(e.target.id==='st-file'){const f=e.target.files[0];if(!f)return;f.text().then(t=>{$('#st-msg').textContent=importText(t);e.target.value=''})}
 });
 // 按鈕結果：設定開著就顯示在設定裡，不然用下方提示
