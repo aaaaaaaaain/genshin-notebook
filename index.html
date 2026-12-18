@@ -241,6 +241,16 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .wipe-q{margin:0;flex-basis:100%;font-size:var(--fs-m);color:var(--ink)}
 /* 上方的備份提醒列 */
 .bkbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;margin-bottom:1rem;padding:.625rem .75rem .625rem 1rem;border-radius:var(--r-box);background:var(--tintbg);color:var(--ink);font-size:var(--fs-m)}
+/* 筆記提醒：時間到了的排在最上面，捲動時第一個黏在分頁列下面（只留一個，免得手機被蓋住）；還沒到的排成一行小按鈕 */
+#remdue{display:contents}
+#remdue>*{margin-bottom:.5rem}#remdue>:last-child{margin-bottom:1rem}
+#remdue>:first-child{position:sticky;top:calc(var(--hit) + 1.5rem);z-index:4}
+.rem{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;padding:.625rem .75rem .625rem 1rem;border-radius:var(--r-box);border:2px solid var(--tint);background:var(--paper);box-shadow:0 4px 16px #0002}
+.rem p{margin:0;flex:1 1 12rem;font-weight:700;overflow-wrap:anywhere}
+.rem small{display:block;font-size:var(--fs-s);font-weight:400;letter-spacing:.02em;color:var(--mute)}
+#remnext{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .5rem;margin-bottom:1rem;font-size:var(--fs-s);letter-spacing:.02em;color:var(--mute)}
+#remnext .rc{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
+.row label.wide{flex:1 1 13rem}
 /* 設定視窗：iOS 分組清單的樣子；打開時從下方浮上來，關閉時往下沉回去 */
 /* 設定：網頁版從右上角「設定」鈕的位置長出來，關閉時縮回去 */
 #settings{border:0;padding:0;border-radius:var(--r-box);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006;
@@ -279,6 +289,8 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 @media(hover:hover){#toast button:hover{background:color-mix(in srgb,var(--ink),var(--paper) 15%)}}
 </style>
 <main>
+  <div id="remdue" role="status" hidden></div>
+  <div id="remnext" hidden></div>
   <div id="bkbar" class="bkbar" role="status" hidden><span></span><div class="acts"></div></div>
   <div class="tools" id="tools"></div>
   <div id="list"><div class="empty">載入中…</div></div>
@@ -437,16 +449,17 @@ const noTitle=x=>!String(x.title||'').trim()||x.title===x.bv;
 async function fillPages(){
   if(pageBusy)return;
   const isV=x=>S.videos.get(x.id)===x,ok=x=>/^BV[0-9A-Za-z]{10}$/.test(x.bv||'');
-  const v=[...S.videos.values(),...S.quests.values()].find(x=>ok(x)&&(
+  const v=[...S.videos.values(),...S.quests.values(),...S.notes.values()].find(x=>ok(x)&&(
     (noTitle(x)&&titleCache[x.bv])||(isV(x)&&!x.pages&&pageCache[x.bv])||
     ((noTitle(x)||(isV(x)&&!x.pages))&&!pageTried[x.bv])));
   if(!v)return;
   pageBusy=true;
   if(!titleCache[v.bv]){pageTried[v.bv]=1;try{await fetchTitle(v.bv)}catch(e){}}
   const t=titleCache[v.bv],n=pageCache[v.bv];let changed=false;
-  KINDS.filter(k=>k!=='notes').forEach(k=>S[k].forEach(x=>{if(x.bv!==v.bv)return;let ch=false;
+  KINDS.forEach(k=>S[k].forEach(x=>{if(x.bv!==v.bv)return;let ch=false;
     if(t&&noTitle(x)){x.title=t;ch=true;
-      if(!x.region){const g=guessRegion(t);if(g)x.region=g}
+      if(k==='notes'){x.vt=t;noteRegion(x,t)}
+      else if(!x.region){const g=guessRegion(t);if(g)x.region=g}
       if(k==='videos'&&!(x.kinds||[]).length){const c=classify(t,x.bv);if(c.kind&&c.kind!=='quest')x.kinds=c.kinds}}
     if(k==='videos'&&n&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;ch=true}
     if(ch){save(k,x,0,false);changed=true}}));
@@ -510,7 +523,11 @@ async function connect(){
 // ===== 畫面 =====
 let dirty=false;
 function renderSoon(){dirty=true;setTimeout(tryRender,0)}
-function tryRender(){if(!dirty)return;const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('main'))return;dirty=false;render()}
+// 手指／滑鼠還按著的時候不重畫，不然正要按的按鈕會被換掉，按了沒反應
+let ptrDown=false;
+addEventListener('pointerdown',()=>{ptrDown=true},true);
+['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>{ptrDown=false;setTimeout(tryRender,60)},true));
+function tryRender(){if(!dirty||ptrDown)return;const a=document.activeElement;if(a&&a.matches('input,textarea,select')&&a.closest('main'))return;dirty=false;render()}
 document.addEventListener('focusout',()=>setTimeout(tryRender,60));
 
 function stats(){
@@ -544,7 +561,7 @@ function verSel(){const vs=allVers(tab);if(!vs.length&&!fVer)return'';
 function filtered(){
   const s=q.trim().toLowerCase();
   let a=[...S[tab].values()].filter(it=>{
-    if(s&&![it.title,it.region,it.note,it.body,(it.tags||[]).join(' '),it.type,itemVer(it)].join(' ').toLowerCase().includes(s))return false;
+    if(s&&![it.title,it.region,it.note,it.body,it.remDo,(it.tags||[]).join(' '),it.type,itemVer(it)].join(' ').toLowerCase().includes(s))return false;
     if(tab!=='notes'&&fRegion&&it.region!==fRegion)return false;
     if(tab!=='notes'&&fVer&&(fVer==='-'?!!itemVer(it):itemVer(it)!==fVer))return false;
     if(tab!=='notes'&&fStat&&it.st!==fStat)return false;
@@ -590,12 +607,83 @@ function qCard(x){
   ${foot(x)}</article>`;
 }
 
+// ===== 筆記的影片：Bilibili 存 BV 號、分P、時間；其他網站存原本的網址（可以點，但讀不到標題）=====
+const noteHref=n=>n.bv?biliUrl(n.bv,n.p,n.t):/^https?:\/\//i.test(n.url||'')?n.url:'';
+function noteLink(n){const u=noteHref(n);return u?`<a class="go" data-link href="${esc(u)}" target="_blank" rel="noopener">▶ 播放${(n.p||1)>1?' P'+n.p:''}${n.t?' '+fmt(n.t):''}</a>`:'<span data-link hidden></span>'}
+// 標題提到地區、筆記又還沒有地區標籤，就加上；換影片時，上一支影片自動加的（vr）會跟著換
+function noteRegion(n,t){const g=guessRegion(t),tg=n.tags||[],rs=tg.filter(x=>REGIONS.includes(x));
+  if(g&&(!rs.length||(rs.length===1&&rs[0]===n.vr))){n.tags=[...tg.filter(x=>x!==n.vr),g];n.vr=g}}
+const tagBtns=n=>(n.tags||[]).map(t=>`<button data-act="tag" data-t="${esc(t)}">#${esc(t)}</button>`).join('');
+const ownTitle=n=>!!String(n.title||'').trim()&&n.title!==n.vt&&n.title!==n.bv;
+const needTitle=n=>!!n.bv&&(!n.title||n.title!==n.vt); // 標題已經是影片標題，就不用顯示「用影片標題」
+const noteBtn=n=>{const c=noteCard(n.id);if(c)c.querySelector('[data-act=note-title]').hidden=!needTitle(n)};
+const noteCard=id=>document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+function noteMsg(id,t,sel='[data-msg]'){const c=noteCard(id),m=c&&c.querySelector(sel);if(m){m.hidden=!t;m.textContent=t}}
+// 把影片標題寫到筆記標題；自己寫過標題的不蓋掉，除非按「用影片標題」
+function putNoteTitle(n,t,force){
+  if(ownTitle(n)&&!force){noteMsg(n.id,n.bv?'已經有自己的標題，沒有改。要換成影片標題請按「用影片標題」。':`已經有自己的標題，沒有改。影片標題是：${t}`);return}
+  const old=n.title,tg=n.tags,own=ownTitle(n)&&old!==t;n.title=t;n.vt=t;noteRegion(n,t);save('notes',n);
+  // 直接改卡片上的字，不重畫清單（筆記照更新時間排，重畫的話卡片會跳走）
+  const i=noteCard(n.id);if(i){i.querySelector('[data-f=title]').value=t;i.querySelector('.tags').innerHTML=tagBtns(n);
+    i.querySelectorAll('.rc[data-act=tog-tag]').forEach(b=>b.setAttribute('aria-pressed',(n.tags||[]).includes(b.dataset.r)))}
+  noteBtn(n);noteMsg(n.id,'✓ 已讀取標題');
+  if(own)toast('已換成影片標題',()=>{const c=S.notes.get(n.id);if(c){c.title=old;c.tags=tg;save('notes',c);render()}});
+}
+function noteTitle(n,force){const bv=n.bv;if(!bv)return;noteMsg(n.id,'讀取標題中…');
+  const cur=()=>{const c=S.notes.get(n.id);return c&&c.bv===bv?c:null};
+  fetchTitle(bv).then(t=>{const c=cur();if(c)putNoteTitle(c,t,force)},()=>{if(cur())noteMsg(n.id,'讀不到標題（可能沒網路或 Bilibili 擋住），請自己輸入標題。')})}
+// final＝貼上或離開欄位；一個字一個字打的時候，等看到 BV 號才處理
+function noteUrl(el,final){
+  const{c,it}=ctx(el);if(!it)return;const raw=el.value.trim(),r=parseBili(raw),st=shareTitle(raw),u=(raw.match(/https?:\/\/\S+/i)||[''])[0];
+  if(!r.bv&&raw&&!final)return;
+  if(raw&&!r.bv&&!u){noteMsg(it.id,'看不出網址，請貼 https:// 開頭的影片網址。');return}
+  const before=noteHref(it),bv0=it.bv||'';
+  it.bv=r.bv;it.url=r.bv?'':u;it.p=r.bv?r.p||1:1;it.t=r.bv?r.t:0;
+  const now=noteHref(it);if(final)el.value=now;
+  if(now===before)return;
+  save('notes',it);c.querySelector('[data-link]').outerHTML=noteLink(it);noteBtn(it);
+  if(!now){noteMsg(it.id,'');return}
+  if(r.bv&&r.bv===bv0)return; // 同一支影片，只改了分P或時間
+  if(st)putNoteTitle(it,st);
+  else if(r.bv)noteTitle(it);
+  else noteMsg(it.id,/b23\.tv/i.test(u)?'b23.tv 短網址可以點開播放，但讀不到標題，請自己輸入標題。':'可以點開播放。這個網站讀不到標題，請自己輸入標題。');
+}
+
+// ===== 筆記提醒：時間到了顯示在畫面上方，三個分頁都看得到 =====
+const p2=n=>String(n).padStart(2,'0');
+const toLocal=ts=>{if(!ts)return'';const d=new Date(ts);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`};
+function remWhen(ts){const d=new Date(ts),a=new Date(d),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);
+  const n=Math.round((a-b)/864e5),day={'-1':'昨天','0':'今天','1':'明天'}[n]||`${d.getFullYear()!==b.getFullYear()?d.getFullYear()+'/':''}${d.getMonth()+1}/${d.getDate()}`;
+  return`${day} ${p2(d.getHours())}:${p2(d.getMinutes())}`}
+const remText=n=>String(n.remDo||'').trim()||String(n.title||'').trim()||'未命名筆記';
+let remTimer=0;
+function remSoon(){clearTimeout(remTimer);remTimer=setTimeout(remTick,600)} // 還在選時間、打字時等一下再更新
+function remTick(){
+  clearTimeout(remTimer);const now=Date.now(),all=[...S.notes.values()].filter(n=>n.remAt).sort((a,b)=>a.remAt-b.remAt);
+  const due=all.filter(n=>n.remAt<=now),next=all.filter(n=>n.remAt>now);
+  const more=(n,x)=>n>0?`<button class="rc" data-act="rem-all">還有 ${n} 個${x}</button>`:'';
+  const put=(el,h)=>{el.hidden=!h;if(el._h!==h){el._h=h;el.innerHTML=h}}; // 沒變就不重畫
+  put($('#remdue'),due.slice(0,2).map(n=>`<div class="rem"><p>⏰ ${esc(remText(n))}<small>${esc(remWhen(n.remAt))}${n.remDo&&n.title?' · '+esc(n.title):''}</small></p><div class="acts"><button class="btn pri" data-act="rem-done" data-n="${esc(n.id)}">完成</button><button class="btn" data-act="rem-later" data-n="${esc(n.id)}">10 分鐘後</button><button class="btn" data-act="rem-open" data-n="${esc(n.id)}">看筆記</button></div></div>`).join('')+(due.length>2?`<div>${more(due.length-2,'時間到了')}</div>`:''));
+  put($('#remnext'),next.length?'<span>接下來</span>'+next.slice(0,3).map(n=>`<button class="rc" data-act="rem-open" data-n="${esc(n.id)}">⏰ ${esc(remWhen(n.remAt))} ${esc(remText(n))}</button>`).join('')+more(next.length-3,''):'');
+  document.title=(due.length?`⏰ ${remText(due[0])}｜`:'')+'原神記事本'; // 在別的分頁也看得到
+  if(next.length)remTimer=setTimeout(remTick,Math.min(next[0].remAt-now+50,36e5));
+}
+function setRem(id,at){const n=S.notes.get(id);if(!n)return;n.remAt=at;save('notes',n);
+  const c=noteCard(id);if(c){c.querySelector('[data-rem]').value=toLocal(at);c.querySelector('[data-act=rem-clear]').hidden=!at;noteMsg(id,'','[data-rmsg]')}remTick()}
+function openNote(id){tab='notes';adding=false;q='';fTag='';fStat='';fRegion='';fVer='';try{localStorage.setItem('gnb-tab',tab)}catch(e){}render();
+  const c=id&&noteCard(id);if(c){c.scrollIntoView({block:'center'});c.querySelector('.tt').focus({preventScroll:true})}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')remTick()}); // 電腦睡眠回來補檢查
+
 function nCard(n){
   return`<article class="card n${n.id===freshId?' new':''}" data-k="notes" data-id="${esc(n.id)}">
   <label class="ttw"><input class="tt" data-f="title" value="${esc(n.title)}" placeholder="筆記標題（點這裡修改）" aria-label="筆記標題"><span class="pen" aria-hidden="true">✎</span></label>
+  <div class="row"><label class="wide">影片網址<input data-nurl value="${esc(noteHref(n))}" placeholder="貼上影片網址，自動讀標題" autocomplete="off"></label>${noteLink(n)}<button class="btn" data-act="note-title"${needTitle(n)?'':' hidden'}>用影片標題</button></div>
+  <p class="msg" data-msg hidden></p>
+  <div class="row"><label class="wide">⏰ 提醒時間<input type="datetime-local" data-rem value="${toLocal(n.remAt)}"></label><label class="wide">要做什麼<input data-f="remDo" value="${esc(n.remDo)}" placeholder="例：去領探索派遣"></label><button class="btn" data-act="rem-clear"${n.remAt?'':' hidden'}>取消提醒</button></div>
+  <p class="msg" data-rmsg hidden></p>
   <div class="rcs" aria-label="地區標籤">${regionChips(n.tags||[],'tog-tag')}</div>
   <input class="ti" data-f="tags" value="${esc((n.tags||[]).filter(t=>!REGIONS.includes(t)).join(' '))}" placeholder="其他標籤，用空白分隔，例：解謎 配隊" aria-label="其他標籤">
-  <div class="tags">${(n.tags||[]).map(t=>`<button data-act="tag" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div>
+  <div class="tags">${tagBtns(n)}</div>
   <textarea data-f="body" placeholder="寫點什麼：解謎方法、配隊心得、要記得的事…" aria-label="內容">${esc(n.body)}</textarea>
   ${foot(n)}</article>`;
 }
@@ -685,7 +773,7 @@ function renderList(){
   h+=items.map(tab==='videos'?vCard:tab==='quests'?qCard:nCard).join('');
   L.innerHTML=h;freshId='';
 }
-function render(){stats();tools();renderList();if(typeof refreshBanner==='function')refreshBanner();fillPages()}
+function render(){stats();tools();renderList();if(typeof refreshBanner==='function')refreshBanner();remTick();fillPages()}
 
 // ===== 互動 =====
 const ctx=el=>{const c=el.closest('[data-id]');if(!c)return{};const k=c.dataset.k;return{c,k,it:S[k].get(c.dataset.id)}};
@@ -744,7 +832,7 @@ function updFromUrl(el){
   it.bv=r.bv;if(r.p)it.p=r.p;if(r.t)it.t=r.t;
   if(it.st==='未開始'){it.st='進行中';const s=c.querySelector('[data-f=st]');if(s)s.value='進行中'}
   save(k,it);
-  c.querySelector('[data-f=p]').value=it.p||1;c.querySelector('[data-f=t]').value=fmt(it.t);updLink(c,it);
+  const pi=c.querySelector('[data-f=p]');if(pi)pi.value=it.p||1;c.querySelector('[data-f=t]').value=fmt(it.t);updLink(c,it);
   el.value='';show(`✓ 已更新到 P${it.p||1} ${fmt(it.t)}`+(r.t?'':'（網址沒有時間，只更新分P）'));
 }
 
@@ -753,6 +841,7 @@ main.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='q'){q=el.value;renderList();return}
   if(el.matches('[data-upd]')){updFromUrl(el);return}
+  if(el.matches('[data-nurl]')){noteUrl(el,e.inputType==='insertFromPaste');return}
   if(el.form&&el.form.id==='fm'&&tab==='videos'){
     if(el.name==='url'){draft.url=el.value;onUrl();if(!parseBili(draft.url).bv)reclassify()}
     else if(el.name==='title'){draft.title=el.value;draft.touched=!!el.value.trim();reclassify()}
@@ -761,7 +850,7 @@ main.addEventListener('input',e=>{
     return;
   }
   const f=el.dataset.f;if(!f)return;const{k,it}=ctx(el);if(!it)return;
-  if(['title','note','body','region'].includes(f)){it[f]=el.value;save(k,it,700)}
+  if(['title','note','body','region','remDo'].includes(f)){it[f]=el.value;save(k,it,700);if(k==='notes'){noteBtn(it);if(it.remAt)remSoon()}}
   else if(f==='ver'){it.ver=el.value.trim();save(k,it,700)}
   else if(f==='tags'){it.tags=[...new Set([...(it.tags||[]).filter(t=>REGIONS.includes(t)),...el.value.split(/[\s,，、]+/).filter(Boolean)])];save(k,it,700)}
 });
@@ -771,6 +860,11 @@ main.addEventListener('change',e=>{
   if(el.dataset.bi!=null){const r=batch.rows[+el.dataset.bi];if(r)r.on=el.checked;drawBatch();return}
   if(el.dataset.bsec!=null){const st=$('#fm .brs').scrollTop;batch.rows.forEach(r=>{if(r.sec===el.dataset.bsec&&(!r.dup||!el.checked))r.on=el.checked});drawBatch();const b=$('#fm .brs');if(b)b.scrollTop=st;return}
   if(el.dataset.bk!=null){const r=batch.rows[+el.dataset.bk];if(r){r.to=el.value;r.manual=true}drawBatch();return}
+  if(el.matches('[data-nurl]')){noteUrl(el,true);return}
+  if(el.matches('[data-rem]')){const{c,it}=ctx(el);if(!it)return;const at=el.value?new Date(el.value).getTime():0;
+    if(at&&at<9466848e5)return; // 年份還沒打完（例如 0002 年）
+    it.remAt=at||0;save('notes',it);c.querySelector('[data-act=rem-clear]').hidden=!at;
+    noteMsg(it.id,!at?'':at>Date.now()?`✓ ${remWhen(at)} 會在畫面上方提醒你`:'這個時間已經過了，會直接顯示在畫面上方','[data-rmsg]');remSoon();return}
   if(el.id==='fRegion'){fRegion=el.value;renderList();return}
   if(el.id==='fStat'){fStat=el.value;renderList();return}
   if(el.id==='fVer'){fVer=el.value;renderList();return}
@@ -825,6 +919,10 @@ document.addEventListener('click',e=>{
     document.querySelector('[data-tab=quests]').click();freshId=it.id;renderList();toast(`已存到「任務」：${it.title}`);return}
   if(a==='pick-region'){pickRegion(draft.region===b.dataset.r?'':b.dataset.r);return}
   if(a==='add-note'){const n={id:newId(),title:'',tags:fTag?[fTag]:[],body:''};freshId=n.id;save('notes',n);render();const t=document.querySelector(`[data-id="${n.id}"] .tt`);if(t)t.focus();return}
+  if(a==='rem-done'||a==='rem-later'){const id=b.dataset.n,n=S.notes.get(id);if(!n)return;const old=n.remAt,t=remText(n);
+    setRem(id,a==='rem-done'?0:Date.now()+6e5);toast(a==='rem-done'?`✓ 已完成「${t}」`:`10 分鐘後再提醒「${t}」`,()=>setRem(id,old));return}
+  if(a==='rem-open'){openNote(b.dataset.n);return}
+  if(a==='rem-all'){openNote();return}
   if(a==='sample'){sample();return}
   if(a==='open-settings'){openSettings(b);return}
   if(a==='close-settings'){closeSettings();return}
@@ -849,6 +947,8 @@ document.addEventListener('click',e=>{
   const{c,k,it}=ctx(b);if(!it)return;
   if(a==='c-'||a==='c+'){const key=b.dataset.c,o=it[key]||{};setCnt(c,k,it,key,(o.got||0)+(a==='c+'?1:-1),null);return}
   if(a==='p-'||a==='p+'){it.p=Math.max(1,(it.p||1)+(a==='p+'?1:-1));c.querySelector('[data-f=p]').value=it.p;save(k,it);updLink(c,it)}
+  else if(a==='note-title')noteTitle(it,true);
+  else if(a==='rem-clear')setRem(it.id,0);
   else if(a==='fetch-title')cardTitle(c,k,it,true);
   else if(a==='tog-tag'){const r=b.dataset.r,tg=it.tags||[];it.tags=tg.includes(r)?tg.filter(t=>t!==r):[...tg,r];save(k,it);render()}
   else if(a==='del'){
