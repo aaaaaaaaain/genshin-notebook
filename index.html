@@ -649,27 +649,32 @@ function noteUrl(el,final){
   else noteMsg(it.id,/b23\.tv/i.test(u)?'b23.tv 短網址可以點開播放，但讀不到標題，請自己輸入標題。':'可以點開播放。這個網站讀不到標題，請自己輸入標題。');
 }
 
-// ===== 筆記提醒：時間到了顯示在畫面上方，三個分頁都看得到 =====
-const p2=n=>String(n).padStart(2,'0');
-const toLocal=ts=>{if(!ts)return'';const d=new Date(ts);return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`};
-function remWhen(ts){const d=new Date(ts),a=new Date(d),b=new Date();a.setHours(0,0,0,0);b.setHours(0,0,0,0);
-  const n=Math.round((a-b)/864e5),day={'-1':'昨天','0':'今天','1':'明天'}[n]||`${d.getFullYear()!==b.getFullYear()?d.getFullYear()+'/':''}${d.getMonth()+1}/${d.getDate()}`;
-  return`${day} ${p2(d.getHours())}:${p2(d.getMinutes())}`}
+// ===== 筆記提醒：每幾天提醒一次，那天一到就顯示在畫面上方，三個分頁都看得到 =====
+// remEvery＝每幾天；remAt＝下次提醒那天的 0:00。只看日期，不看幾點。按「完成」就從今天再算 N 天
+const REM_DAYS=[1,2,3,4,5,6,7,10,14,30];
+const dayStart=(ts,add=0)=>{const d=new Date(ts);d.setHours(0,0,0,0);d.setDate(d.getDate()+add);return d.getTime()};
+const daysTo=ts=>Math.round((dayStart(ts)-dayStart(Date.now()))/864e5);
+const remWhen=ts=>{const n=daysTo(ts);return n<0?`過了 ${-n} 天`:['今天','明天','後天'][n]||`${n} 天後`};
+const everyText=d=>d===1?'每天':`每 ${d} 天`;
+// 舊版設過日期時間、沒有「每幾天」的提醒，當成只提醒一次
+const remOpts=n=>`<option value="">不提醒</option>${n.remAt&&!n.remEvery?'<option value="once" selected>只提醒一次</option>':''}${[...new Set([...REM_DAYS,...(n.remEvery?[n.remEvery]:[])])].sort((a,b)=>a-b).map(d=>`<option value="${d}"${d===n.remEvery?' selected':''}>${everyText(d)}</option>`).join('')}`;
+const remInfo=n=>{if(!n.remAt)return'';const d=new Date(n.remAt),k=daysTo(n.remAt);
+  return k<=0?'已經到了，顯示在畫面上方':`下次提醒：${d.getMonth()+1}/${d.getDate()}（${remWhen(n.remAt)}）`};
 const remText=n=>String(n.remDo||'').trim()||String(n.title||'').trim()||'未命名筆記';
 let remTimer=0;
-function remSoon(){clearTimeout(remTimer);remTimer=setTimeout(remTick,600)} // 還在選時間、打字時等一下再更新
+function remSoon(){clearTimeout(remTimer);remTimer=setTimeout(remTick,600)} // 還在打字時等一下再更新
 function remTick(){
   clearTimeout(remTimer);const now=Date.now(),all=[...S.notes.values()].filter(n=>n.remAt).sort((a,b)=>a.remAt-b.remAt);
-  const due=all.filter(n=>n.remAt<=now),next=all.filter(n=>n.remAt>now);
+  const due=all.filter(n=>daysTo(n.remAt)<=0),next=all.filter(n=>daysTo(n.remAt)>0);
   const more=(n,x)=>n>0?`<button class="rc" data-act="rem-all">還有 ${n} 個${x}</button>`:'';
   const put=(el,h)=>{el.hidden=!h;if(el._h!==h){el._h=h;el.innerHTML=h}}; // 沒變就不重畫
-  put($('#remdue'),due.slice(0,2).map(n=>`<div class="rem"><p>⏰ ${esc(remText(n))}<small>${esc(remWhen(n.remAt))}${n.remDo&&n.title?' · '+esc(n.title):''}</small></p><div class="acts"><button class="btn pri" data-act="rem-done" data-n="${esc(n.id)}">完成</button><button class="btn" data-act="rem-later" data-n="${esc(n.id)}">10 分鐘後</button><button class="btn" data-act="rem-open" data-n="${esc(n.id)}">看筆記</button></div></div>`).join('')+(due.length>2?`<div>${more(due.length-2,'時間到了')}</div>`:''));
+  put($('#remdue'),due.slice(0,2).map(n=>`<div class="rem"><p>⏰ ${esc(remText(n))}<small>${esc([remWhen(n.remAt),n.remEvery?everyText(n.remEvery)+'一次':''].filter(Boolean).join(' · '))}${n.remDo&&n.title?' · '+esc(n.title):''}</small></p><div class="acts"><button class="btn pri" data-act="rem-done" data-n="${esc(n.id)}">完成</button><button class="btn" data-act="rem-later" data-n="${esc(n.id)}">明天再提醒</button><button class="btn" data-act="rem-open" data-n="${esc(n.id)}">看筆記</button></div></div>`).join('')+(due.length>2?`<div>${more(due.length-2,'到了')}</div>`:''));
   put($('#remnext'),next.length?'<span>接下來</span>'+next.slice(0,3).map(n=>`<button class="rc" data-act="rem-open" data-n="${esc(n.id)}">⏰ ${esc(remWhen(n.remAt))} ${esc(remText(n))}</button>`).join('')+more(next.length-3,''):'');
   document.title=(due.length?`⏰ ${remText(due[0])}｜`:'')+'原神記事本'; // 在別的分頁也看得到
-  if(next.length)remTimer=setTimeout(remTick,Math.min(next[0].remAt-now+50,36e5));
+  if(next.length)remTimer=setTimeout(remTick,Math.min(dayStart(next[0].remAt)-now+50,36e5));
 }
-function setRem(id,at){const n=S.notes.get(id);if(!n)return;n.remAt=at;save('notes',n);
-  const c=noteCard(id);if(c){c.querySelector('[data-rem]').value=toLocal(at);c.querySelector('[data-act=rem-clear]').hidden=!at;noteMsg(id,'','[data-rmsg]')}remTick()}
+function setRem(id,at,every){const n=S.notes.get(id);if(!n)return;n.remAt=at;n.remEvery=every||0;save('notes',n);
+  const c=noteCard(id);if(c){c.querySelector('[data-rem]').innerHTML=remOpts(n);noteMsg(id,remInfo(n),'[data-rmsg]')}remTick()}
 function openNote(id){tab='notes';adding=false;q='';fTag='';fStat='';fRegion='';fVer='';try{localStorage.setItem('gnb-tab',tab)}catch(e){}render();
   const c=id&&noteCard(id);if(c){c.scrollIntoView({block:'center'});c.querySelector('.tt').focus({preventScroll:true})}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')remTick()}); // 電腦睡眠回來補檢查
@@ -679,8 +684,8 @@ function nCard(n){
   <label class="ttw"><input class="tt" data-f="title" value="${esc(n.title)}" placeholder="筆記標題（點這裡修改）" aria-label="筆記標題"><span class="pen" aria-hidden="true">✎</span></label>
   <div class="row"><label class="wide">影片網址<input data-nurl value="${esc(noteHref(n))}" placeholder="貼上影片網址，自動讀標題" autocomplete="off"></label>${noteLink(n)}<button class="btn" data-act="note-title"${needTitle(n)?'':' hidden'}>用影片標題</button></div>
   <p class="msg" data-msg hidden></p>
-  <div class="row"><label class="wide">⏰ 提醒時間<input type="datetime-local" data-rem value="${toLocal(n.remAt)}"></label><label class="wide">要做什麼<input data-f="remDo" value="${esc(n.remDo)}" placeholder="例：去領探索派遣"></label><button class="btn" data-act="rem-clear"${n.remAt?'':' hidden'}>取消提醒</button></div>
-  <p class="msg" data-rmsg hidden></p>
+  <div class="row"><label>⏰ 幾天提醒一次<select data-rem>${remOpts(n)}</select></label><label class="wide">要做什麼<input data-f="remDo" value="${esc(n.remDo)}" placeholder="例：去領探索派遣"></label></div>
+  <p class="msg" data-rmsg${n.remAt?'':' hidden'}>${esc(remInfo(n))}</p>
   <div class="rcs" aria-label="地區標籤">${regionChips(n.tags||[],'tog-tag')}</div>
   <input class="ti" data-f="tags" value="${esc((n.tags||[]).filter(t=>!REGIONS.includes(t)).join(' '))}" placeholder="其他標籤，用空白分隔，例：解謎 配隊" aria-label="其他標籤">
   <div class="tags">${tagBtns(n)}</div>
@@ -861,10 +866,7 @@ main.addEventListener('change',e=>{
   if(el.dataset.bsec!=null){const st=$('#fm .brs').scrollTop;batch.rows.forEach(r=>{if(r.sec===el.dataset.bsec&&(!r.dup||!el.checked))r.on=el.checked});drawBatch();const b=$('#fm .brs');if(b)b.scrollTop=st;return}
   if(el.dataset.bk!=null){const r=batch.rows[+el.dataset.bk];if(r){r.to=el.value;r.manual=true}drawBatch();return}
   if(el.matches('[data-nurl]')){noteUrl(el,true);return}
-  if(el.matches('[data-rem]')){const{c,it}=ctx(el);if(!it)return;const at=el.value?new Date(el.value).getTime():0;
-    if(at&&at<9466848e5)return; // 年份還沒打完（例如 0002 年）
-    it.remAt=at||0;save('notes',it);c.querySelector('[data-act=rem-clear]').hidden=!at;
-    noteMsg(it.id,!at?'':at>Date.now()?`✓ ${remWhen(at)} 會在畫面上方提醒你`:'這個時間已經過了，會直接顯示在畫面上方','[data-rmsg]');remSoon();return}
+  if(el.matches('[data-rem]')){const{it}=ctx(el),d=+el.value||0;if(it&&el.value!=='once')setRem(it.id,d?dayStart(Date.now(),d):0,d);return}
   if(el.id==='fRegion'){fRegion=el.value;renderList();return}
   if(el.id==='fStat'){fStat=el.value;renderList();return}
   if(el.id==='fVer'){fVer=el.value;renderList();return}
@@ -919,8 +921,8 @@ document.addEventListener('click',e=>{
     document.querySelector('[data-tab=quests]').click();freshId=it.id;renderList();toast(`已存到「任務」：${it.title}`);return}
   if(a==='pick-region'){pickRegion(draft.region===b.dataset.r?'':b.dataset.r);return}
   if(a==='add-note'){const n={id:newId(),title:'',tags:fTag?[fTag]:[],body:''};freshId=n.id;save('notes',n);render();const t=document.querySelector(`[data-id="${n.id}"] .tt`);if(t)t.focus();return}
-  if(a==='rem-done'||a==='rem-later'){const id=b.dataset.n,n=S.notes.get(id);if(!n)return;const old=n.remAt,t=remText(n);
-    setRem(id,a==='rem-done'?0:Date.now()+6e5);toast(a==='rem-done'?`✓ 已完成「${t}」`:`10 分鐘後再提醒「${t}」`,()=>setRem(id,old));return}
+  if(a==='rem-done'||a==='rem-later'){const id=b.dataset.n,n=S.notes.get(id);if(!n)return;const old=n.remAt,ev=n.remEvery||0,t=remText(n),at=a==='rem-later'?dayStart(Date.now(),1):ev?dayStart(Date.now(),ev):0;
+    setRem(id,at,ev);toast(a==='rem-later'?`明天再提醒「${t}」`:`✓ 已完成「${t}」${ev?`，${remWhen(at)}再提醒`:''}`,()=>setRem(id,old,ev));return}
   if(a==='rem-open'){openNote(b.dataset.n);return}
   if(a==='rem-all'){openNote();return}
   if(a==='sample'){sample();return}
@@ -948,7 +950,6 @@ document.addEventListener('click',e=>{
   if(a==='c-'||a==='c+'){const key=b.dataset.c,o=it[key]||{};setCnt(c,k,it,key,(o.got||0)+(a==='c+'?1:-1),null);return}
   if(a==='p-'||a==='p+'){it.p=Math.max(1,(it.p||1)+(a==='p+'?1:-1));c.querySelector('[data-f=p]').value=it.p;save(k,it);updLink(c,it)}
   else if(a==='note-title')noteTitle(it,true);
-  else if(a==='rem-clear')setRem(it.id,0);
   else if(a==='fetch-title')cardTitle(c,k,it,true);
   else if(a==='tog-tag'){const r=b.dataset.r,tg=it.tags||[];it.tags=tg.includes(r)?tg.filter(t=>t!==r):[...tg,r];save(k,it);render()}
   else if(a==='del'){
