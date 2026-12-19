@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>原神記事本</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23a5481f'/%3E%3Cpath d='M20 5l4.2 10.8L35 20l-10.8 4.2L20 35l-4.2-10.8L5 20l10.8-4.2z' fill='%23ffcf5c'/%3E%3Cpath d='M20 13l1.8 5.2L27 20l-5.2 1.8L20 27l-1.8-5.2L13 20l5.2-1.8z' fill='%23fff8e6'/%3E%3C/svg%3E">
-<meta name="claude:search" content="一個遊戲用的個人記事本，用來記錄跟著 Bilibili 攻略影片開寶箱的進度、任務狀態和自由筆記。每支影片可以記分P、看到的時間點和寶箱／神瞳數量，點一下就能從上次的時間點繼續看。分成影片、任務、筆記三個分頁，卡片式版面，Apple 系統風配色：淺灰底白卡片、藍色主色，金色只用在寶箱計數。">
+<meta name="claude:search" content="一個遊戲用的個人記事本，用來記錄跟著 Bilibili 攻略影片開寶箱的進度、任務狀態和自由筆記。每支影片可以記分P、看到的時間點和寶箱／神瞳數量，點一下就能從上次的時間點繼續看。分成探索、任務、筆記三個分頁，卡片式版面，Apple 系統風配色：淺灰底白卡片、藍色主色，金色只用在寶箱計數。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -109,7 +109,7 @@ button:active,.go:active,summary:active{transform:scale(.97)}
 </div></header>
 <div class="tabbar"><div class="in">
   <nav class="tabs" role="tablist">
-    <button data-tab="videos" role="tab">影片<small id="n-videos"></small></button>
+    <button data-tab="videos" role="tab">探索<small id="n-videos"></small></button>
     <button data-tab="quests" role="tab">任務<small id="n-quests"></small></button>
     <button data-tab="notes" role="tab">自由筆記<small id="n-notes"></small></button>
   </nav>
@@ -251,6 +251,17 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 #remnext{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .5rem;margin-bottom:1rem;font-size:var(--fs-s);letter-spacing:.02em;color:var(--mute)}
 #remnext .rc{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0}
 .row label.wide{flex:1 1 13rem}
+/* 筆記裡的影片清單：整條標題都可以點，右邊是改名、移除 */
+.nvs{display:grid;gap:.375rem}.nvs:empty{display:none}
+.nv{display:flex;gap:.25rem;align-items:stretch}
+.nv a{flex:1;display:flex;align-items:center;gap:.5rem;min-height:var(--hit);padding:.375rem .75rem;border-radius:var(--r-ctl);background:var(--tintbg);color:var(--tint);font-size:var(--fs-m);font-weight:500;line-height:1.35;text-decoration:none;overflow-wrap:anywhere;transition:transform 100ms ease-out,background-color 150ms ease-out}
+.nv a:active{transform:scale(.98)}
+@media(hover:hover){.nv a:hover{background:color-mix(in srgb,var(--tintbg),var(--tint) 10%)}}
+.nv a span{flex:1}.nv a small{flex:none;font-size:var(--fs-s);font-variant-numeric:tabular-nums}
+.nv input{flex:1}
+.nadd{display:grid;gap:.125rem}
+.ib{flex:none;min-width:var(--hit);min-height:var(--hit);padding:0;border:0;border-radius:var(--r-ctl);background:none;color:var(--mute);font-size:var(--fs-m)}
+@media(hover:hover){.ib:hover{background:var(--fill);color:var(--ink)}}
 /* 設定視窗：iOS 分組清單的樣子；打開時從下方浮上來，關閉時往下沉回去 */
 /* 設定：網頁版從右上角「設定」鈕的位置長出來，關閉時縮回去 */
 #settings{border:0;padding:0;border-radius:var(--r-box);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006;
@@ -320,7 +331,7 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
       <input type="file" id="st-file" accept=".json,application/json" hidden>
     </div></section>
     <section class="grp"><h3>成就</h3><div class="box">
-      <p class="st-note">匯入遊戲成就，已經拿到成就的任務和影片會自動改成「完成」。支援椰羊（cocogoat）、胡桃工具箱等匯出的 UIAF 成就檔（.json），也可以貼上成就名稱，一行一個。</p>
+      <p class="st-note">匯入遊戲成就，已經拿到成就的任務和探索會自動改成「完成」。支援椰羊（cocogoat）、胡桃工具箱等匯出的 UIAF 成就檔（.json），也可以貼上成就名稱，一行一個。</p>
       <div class="acts"><button class="btn" data-act="ach-file">🏆 選擇成就檔…</button></div>
       <input type="file" id="ach-file" accept=".json,.txt,application/json,text/plain" hidden>
       <details><summary>或貼上成就資料</summary>
@@ -329,7 +340,7 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
       <p class="msg" id="ach-msg" role="status"></p>
     </div></section>
     <section class="grp"><h3>資料</h3><div class="box">
-      <p class="st-note">刪除這個瀏覽器裡的全部影片、任務和筆記。外觀、備份設定，以及已經存到資料夾或下載的備份檔都不會被刪。</p>
+      <p class="st-note">刪除這個瀏覽器裡的全部探索、任務和筆記。外觀、備份設定，以及已經存到資料夾或下載的備份檔都不會被刪。</p>
       <div id="wipe" class="acts"><button class="btn danger" data-act="wipe-ask">刪除全部資料…</button></div>
     </div></section>
     <details class="grp"><summary>用文字備份（複製貼上）</summary><div class="box">
@@ -373,7 +384,8 @@ function tradPart(l){if(ST_FIX[l])return ST_FIX[l];let o='';
   return o}
 // 把一筆資料的文字都轉成繁體；有改到才回傳 true
 function tradItem(x){let ch=false;['title','vt','note','body','remDo','region'].forEach(f=>{if(typeof x[f]==='string'){const t=toTrad(x[f]);if(t!==x[f]){x[f]=t;ch=true}}});
-  if(Array.isArray(x.tags)){const t=[...new Set(x.tags.map(toTrad))];if(t.join()!==x.tags.join()){x.tags=t;ch=true}}return ch}
+  if(Array.isArray(x.tags)){const t=[...new Set(x.tags.map(toTrad))];if(t.join()!==x.tags.join()){x.tags=t;ch=true}}
+  (Array.isArray(x.vids)?x.vids:[]).forEach(v=>{const t=toTrad(v.title||'');if(t!==(v.title||'')){v.title=t;ch=true}});return ch}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const KINDS=['videos','quests','notes'];
 const S={videos:new Map(),quests:new Map(),notes:new Map()};
@@ -479,17 +491,17 @@ const noTitle=x=>!String(x.title||'').trim()||x.title===x.bv;
 async function fillPages(){
   if(pageBusy)return;
   const isV=x=>S.videos.get(x.id)===x,ok=x=>/^BV[0-9A-Za-z]{10}$/.test(x.bv||'');
-  const v=[...S.videos.values(),...S.quests.values(),...S.notes.values()].find(x=>ok(x)&&(
+  const v=[...S.videos.values(),...S.quests.values(),...[...S.notes.values()].flatMap(vids)].find(x=>ok(x)&&(
     (noTitle(x)&&titleCache[x.bv])||(isV(x)&&!x.pages&&pageCache[x.bv])||
     ((noTitle(x)||(isV(x)&&!x.pages))&&!pageTried[x.bv])));
   if(!v)return;
   pageBusy=true;
   if(!titleCache[v.bv]){pageTried[v.bv]=1;try{await fetchTitle(v.bv)}catch(e){}}
   const t=titleCache[v.bv],n=pageCache[v.bv];let changed=false;
-  KINDS.forEach(k=>S[k].forEach(x=>{if(x.bv!==v.bv)return;let ch=false;
+  if(t)S.notes.forEach(x=>{if(fillVid(x,v.bv,t)){save('notes',x,0,false);changed=true}});
+  ['videos','quests'].forEach(k=>S[k].forEach(x=>{if(x.bv!==v.bv)return;let ch=false;
     if(t&&noTitle(x)){x.title=t;ch=true;
-      if(k==='notes'){x.vt=t;noteRegion(x,t)}
-      else if(!x.region){const g=guessRegion(t);if(g)x.region=g}
+      if(!x.region){const g=guessRegion(t);if(g)x.region=g}
       if(k==='videos'&&!(x.kinds||[]).length){const c=classify(t,x.bv);if(c.kind&&c.kind!=='quest')x.kinds=c.kinds}}
     if(k==='videos'&&n&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;ch=true}
     if(ch){save(k,x,0,false);changed=true}}));
@@ -562,7 +574,7 @@ document.addEventListener('focusout',()=>setTimeout(tryRender,60));
 
 function stats(){
   const V=[...S.videos.values()],Q=[...S.quests.values()];
-  $('#stats').innerHTML=[[V.filter(v=>v.st==='完成').length+' / '+V.length,'影片看完'],[Q.filter(x=>x.st==='完成').length+' / '+Q.length,'任務完成'],[S.notes.size,'則筆記']]
+  $('#stats').innerHTML=[[V.filter(v=>v.st==='完成').length+' / '+V.length,'探索完成'],[Q.filter(x=>x.st==='完成').length+' / '+Q.length,'任務完成'],[S.notes.size,'則筆記']]
     .map(([n,l])=>`<div><b>${esc(n)}</b><span>${l}</span></div>`).join('');
   KINDS.forEach(k=>$('#n-'+k).textContent=S[k].size||'');
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
@@ -574,7 +586,7 @@ function tools(){
   if(tab==='videos'){
     const rs=allRegions();
     h+=`<select id="fRegion" aria-label="地區"><option value="">全部地區</option>${rs.map(r=>`<option${r===fRegion?' selected':''}>${esc(r)}</option>`).join('')}</select>
-    ${verSel()}<select id="fStat" aria-label="狀態"><option value="">全部狀態</option>${opts(VSTAT,fStat)}</select><button class="btn pri" data-act="add">＋ 新增影片</button>`;
+    ${verSel()}<select id="fStat" aria-label="狀態"><option value="">全部狀態</option>${opts(VSTAT,fStat)}</select><button class="btn pri" data-act="add">＋ 新增探索</button>`;
   }else if(tab==='quests'){
     const rs=allRegions();
     h+=`<select id="fRegion" aria-label="地區"><option value="">全部地區</option>${rs.map(r=>`<option${r===fRegion?' selected':''}>${esc(r)}</option>`).join('')}</select>
@@ -591,7 +603,7 @@ function verSel(){const vs=allVers(tab);if(!vs.length&&!fVer)return'';
 function filtered(){
   const s=q.trim().toLowerCase();
   let a=[...S[tab].values()].filter(it=>{
-    if(s&&![it.title,it.region,it.note,it.body,it.remDo,(it.tags||[]).join(' '),it.type,itemVer(it)].join(' ').toLowerCase().includes(s))return false;
+    if(s&&![it.title,it.region,it.note,it.body,it.remDo,tab==='notes'?vids(it).map(v=>v.title).join(' '):'',(it.tags||[]).join(' '),it.type,itemVer(it)].join(' ').toLowerCase().includes(s))return false;
     if(tab!=='notes'&&fRegion&&it.region!==fRegion)return false;
     if(tab!=='notes'&&fVer&&(fVer==='-'?!!itemVer(it):itemVer(it)!==fVer))return false;
     if(tab!=='notes'&&fStat&&it.st!==fStat)return false;
@@ -631,57 +643,56 @@ function qCard(x){
   <label class="ttw"><input class="tt" data-f="title" value="${esc(x.title)}" placeholder="任務名稱（點這裡修改）" aria-label="任務名稱"><span class="pen" aria-hidden="true">✎</span></label>
   <div class="body"><div>
   <div class="row"><label>類型<select data-f="type">${opts(QTYPES,x.type)}</select></label><label>地區${regionSel(x.region)}</label><label>版本<input data-f="ver" class="vin" value="${esc(itemVer(x))}" placeholder="例：5.2" inputmode="decimal"></label></div>
-  <div class="row"><label>相關影片<select data-f="vid"><option value="">（無）</option>${vs.map(v=>`<option value="${esc(v.id)}"${v.id===x.vid?' selected':''}>${esc((v.region?v.region+'－':'')+(v.title||'未命名'))}</option>`).join('')}</select></label></div>
+  <div class="row"><label>相關探索<select data-f="vid"><option value="">（無）</option>${vs.map(v=>`<option value="${esc(v.id)}"${v.id===x.vid?' selected':''}>${esc((v.region?v.region+'－':'')+(v.title||'未命名'))}</option>`).join('')}</select></label></div>
   <div class="row"><label>攻略影片網址<input data-f="bv" value="${esc(x.bv)}" placeholder="卡關時存 Bilibili 網址"></label><label>時間<input data-f="t" value="${fmt(x.t)}"></label>${x.bv?linkHtml(x):''}</div></div>
   <textarea data-f="note" placeholder="前置條件、卡關的地方、獎勵…" aria-label="備註">${esc(x.note)}</textarea></div>
   ${foot(x)}</article>`;
 }
 
-// ===== 筆記的影片：Bilibili 存 BV 號、分P、時間；其他網站存原本的網址（可以點，但讀不到標題）=====
-const noteHref=n=>n.bv?biliUrl(n.bv,n.p,n.t):/^https?:\/\//i.test(n.url||'')?n.url:'';
-function noteLink(n){const u=noteHref(n);return u?`<a class="go" data-link href="${esc(u)}" target="_blank" rel="noopener">▶ 播放${(n.p||1)>1?' P'+n.p:''}${n.t?' '+fmt(n.t):''}</a>`:'<span data-link hidden></span>'}
-// 標題提到地區、筆記又還沒有地區標籤，就加上；換影片時，上一支影片自動加的（vr）會跟著換
-function noteRegion(n,t){const g=guessRegion(t),tg=n.tags||[],rs=tg.filter(x=>REGIONS.includes(x));
-  if(g&&(!rs.length||(rs.length===1&&rs[0]===n.vr))){n.tags=[...tg.filter(x=>x!==n.vr),g];n.vr=g}}
+// ===== 筆記的影片：一則筆記可以放很多支 =====
+// n.vids＝[{bv,p,t,title}]；不是 Bilibili 的存 {url,title}（可以點，但讀不到標題）
+// 舊版一則筆記只有一支（n.bv／n.url），用到時才搬進清單
+function vids(n){if(!Array.isArray(n.vids)){n.vids=n.bv||n.url?[{bv:n.bv||'',url:n.url||'',p:n.p||1,t:n.t||0,title:n.vt||''}]:[];['bv','url','p','t','vt','vr'].forEach(f=>delete n[f])}return n.vids}
+const vidHref=v=>v.bv?biliUrl(v.bv,v.p,v.t):/^https?:\/\//i.test(v.url||'')?v.url:'';
+const vidName=v=>v.title||v.bv||String(v.url||'').replace(/^https?:\/\/(www\.)?/i,'');
+const vidsHtml=n=>vids(n).map((v,i)=>`<div class="nv"><a href="${esc(vidHref(v))}" target="_blank" rel="noopener"><span>▶ ${esc(vidName(v))}</span>${(v.p||1)>1||v.t?`<small>${esc([(v.p||1)>1?'P'+v.p:'',v.t?fmt(v.t):''].filter(Boolean).join(' '))}</small>`:''}</a><button class="ib" data-act="nv-edit" data-i="${i}" aria-label="修改這支影片的標題">✎</button><button class="ib" data-act="nv-del" data-i="${i}" aria-label="移除這支影片">✕</button></div>`).join('');
+// 從貼上的文字找出所有影片：分享文字「【標題】 網址」、網址、BV 號，可以混在一起
+function parseVids(text){const s=String(text||''),out=[];let end=0;
+  for(const m of s.matchAll(/https?:\/\/(?:(?!https?:\/\/)[^\s【】，。、）])+|BV[0-9A-Za-z]{10}/gi)){
+    const r=parseBili(m[0]),title=shareTitle(s.slice(end,m.index+m[0].length));end=m.index+m[0].length;
+    if(r.bv)out.push({bv:r.bv,p:r.p||1,t:r.t,title});else if(/^https?:/i.test(m[0]))out.push({url:m[0],title})}
+  return out}
+// 標題提到地區就加上地區標籤
+function noteRegion(n,t){const g=guessRegion(t);if(g&&!(n.tags||[]).includes(g))n.tags=[...(n.tags||[]),g]}
 const tagBtns=n=>(n.tags||[]).map(t=>`<button data-act="tag" data-t="${esc(t)}">#${esc(t)}</button>`).join('');
-const ownTitle=n=>!!String(n.title||'').trim()&&n.title!==n.vt&&n.title!==n.bv;
-const needTitle=n=>!!n.bv&&(!n.title||n.title!==n.vt); // 標題已經是影片標題，就不用顯示「用影片標題」
-const noteBtn=n=>{const c=noteCard(n.id);if(c)c.querySelector('[data-act=note-title]').hidden=!needTitle(n)};
 const noteCard=id=>document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
 function noteMsg(id,t,sel='[data-msg]'){const c=noteCard(id),m=c&&c.querySelector(sel);if(m){m.hidden=!t;m.textContent=t}}
-// 把影片標題寫到筆記標題；自己寫過標題的不蓋掉，除非按「用影片標題」
-function putNoteTitle(n,t,force){
-  if(ownTitle(n)&&!force){noteMsg(n.id,n.bv?'已經有自己的標題，沒有改。要換成影片標題請按「用影片標題」。':`已經有自己的標題，沒有改。影片標題是：${t}`);return}
-  const old=n.title,tg=n.tags,own=ownTitle(n)&&old!==t;n.title=t;n.vt=t;noteRegion(n,t);save('notes',n);
-  // 直接改卡片上的字，不重畫清單（筆記照更新時間排，重畫的話卡片會跳走）
-  const i=noteCard(n.id);if(i){i.querySelector('[data-f=title]').value=t;i.querySelector('.tags').innerHTML=tagBtns(n);
-    i.querySelectorAll('.rc[data-act=tog-tag]').forEach(b=>b.setAttribute('aria-pressed',(n.tags||[]).includes(b.dataset.r)))}
-  noteBtn(n);noteMsg(n.id,'✓ 已讀取標題');
-  if(own)toast('已換成影片標題',()=>{const c=S.notes.get(n.id);if(c){c.title=old;c.tags=tg;save('notes',c);render()}});
-}
-const shared={}; // 貼過的分享文字裡的標題；Bilibili 擋住時，按「用影片標題」就用這個
-function noteTitle(n,force){const bv=n.bv;if(!bv)return;noteMsg(n.id,'讀取標題中…');
-  const cur=()=>{const c=S.notes.get(n.id);return c&&c.bv===bv?c:null};
-  fetchTitle(bv).then(t=>{const c=cur();if(c)putNoteTitle(c,t,force)},()=>{const c=cur();if(c&&shared[bv])putNoteTitle(c,shared[bv],force);else if(c&&(force||noTitle(c)))noteMsg(n.id,'讀不到標題（Bilibili 擋住或沒有網路）。改貼 Bilibili「分享」複製的整段文字就會有標題，或自己輸入。')})}
-// final＝貼上或離開欄位；一個字一個字打的時候，等看到 BV 號才處理
-function noteUrl(el,final){
-  const{c,it}=ctx(el);if(!it)return;const all=el.value.trim(),st=shareTitle(all);
-  const raw=st?all.slice(all.indexOf('【')):all; // 欄位裡原本有網址、又貼在後面：只看剛貼上的分享文字
-  const r=parseBili(raw),u=(raw.match(/https?:\/\/\S+/i)||[''])[0];
-  if(!r.bv&&raw&&!final)return;
-  if(raw&&!r.bv&&!u){noteMsg(it.id,'看不出網址，請貼 https:// 開頭的影片網址。');return}
-  if(st&&r.bv)shared[r.bv]=st;
-  const before=noteHref(it),bv0=it.bv||'';
-  it.bv=r.bv;it.url=r.bv?'':u;it.p=r.bv?r.p||1:1;it.t=r.bv?r.t:0;
-  const now=noteHref(it);if(final)el.value=now;
-  if(now===before){if(st&&st!==it.title)putNoteTitle(it,st);return} // 同一支影片再貼一次分享文字，也要補標題
-  save('notes',it);c.querySelector('[data-link]').outerHTML=noteLink(it);noteBtn(it);
-  if(!now){noteMsg(it.id,'');return}
-  if(st)putNoteTitle(it,st);
-  else if(r.bv&&r.bv===bv0)return; // 同一支影片，只改了分P或時間
-  else if(r.bv)noteTitle(it);
-  else noteMsg(it.id,/b23\.tv/i.test(u)?'b23.tv 短網址可以點開播放，但讀不到標題，請自己輸入標題。':'可以點開播放。這個網站讀不到標題，請自己輸入標題。');
-}
+// 直接改卡片上的字，不重畫清單（筆記照更新時間排，重畫的話卡片會跳走）
+function patchNote(n){const c=noteCard(n.id);if(!c)return;const a=document.activeElement,i=c.querySelector('[data-f=title]');
+  if(a!==i||!i.value)i.value=n.title||'';c.querySelector('.tags').innerHTML=tagBtns(n);
+  c.querySelectorAll('.rc[data-act=tog-tag]').forEach(b=>b.setAttribute('aria-pressed',(n.tags||[]).includes(b.dataset.r)));
+  const L=c.querySelector('.nvs');if(!L.contains(a)||a.tagName!=='INPUT')L.innerHTML=vidsHtml(n)} // 正在改影片標題時不要蓋掉
+// 讀到標題：填到還沒有標題的影片；筆記還沒寫標題，就用這支影片的標題
+function useTitle(n,v,t){v.title=t;noteRegion(n,t);if(!String(n.title||'').trim())n.title=t}
+function fillVid(n,bv,t){let ch=false;vids(n).forEach(v=>{if(v.bv===bv&&!v.title){useTitle(n,v,t);ch=true}});return ch}
+async function addVids(n,text){
+  const L=parseVids(text);if(!L.length)return false;let add=0,upd=0;
+  L.forEach(v=>{const o=vids(n).find(x=>v.bv?x.bv===v.bv&&(x.p||1)===v.p:x.url===v.url);
+    if(o){if(v.t)o.t=v.t;if(v.title)useTitle(n,o,v.title);upd++} // 同一支（同一個分P）：更新時間、補標題，不重複加
+    else{const t=v.title;n.vids.push(v);if(t)useTitle(n,v,t);add++}});
+  save('notes',n);patchNote(n);
+  const done='✓ '+[add?`已加入 ${add} 支影片`:'',upd?`${upd} 支已經有了，已更新`:''].filter(Boolean).join('，');
+  const need=[...new Set(L.filter(v=>v.bv).map(v=>v.bv))].filter(b=>n.vids.some(v=>v.bv===b&&!v.title));
+  if(need.length)noteMsg(n.id,`${done}，讀取標題中…`);let bad=0;
+  for(const b of need){pageTried[b]=1;try{const t=await fetchTitle(b),c=S.notes.get(n.id);if(c&&fillVid(c,b,t)){save('notes',c);patchNote(c)}}catch(e){bad++}}
+  const c=S.notes.get(n.id);if(!c)return true;
+  const left=L.some(v=>v.url&&!v.title);
+  noteMsg(n.id,done+(bad?`。有 ${bad} 支讀不到標題（Bilibili 擋住或沒有網路），再貼一次 Bilibili「分享」複製的整段文字就會補上，或按 ✎ 自己輸入。`:left?'。這個網站讀不到標題，可以按 ✎ 自己輸入。':''));
+  return true}
+// 貼上就加入；自己打的等離開欄位或按 Enter
+function noteUrl(el,text){const{it}=ctx(el);if(!it)return;const t=String(text??el.value).trim();if(!t)return;
+  if(!parseVids(t).length){noteMsg(it.id,'看不出網址，請貼 https:// 開頭的影片網址。');return}
+  el.value='';addVids(it,t)}
 
 // ===== 筆記提醒：每幾天提醒一次，那天一到就顯示在畫面上方，三個分頁都看得到 =====
 // remEvery＝每幾天；remAt＝下次提醒那天的 0:00。只看日期，不看幾點。按「完成」就從今天再算 N 天
@@ -716,7 +727,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function nCard(n){
   return`<article class="card n${n.id===freshId?' new':''}" data-k="notes" data-id="${esc(n.id)}">
   <label class="ttw"><input class="tt" data-f="title" value="${esc(n.title)}" placeholder="筆記標題（點這裡修改）" aria-label="筆記標題"><span class="pen" aria-hidden="true">✎</span></label>
-  <div class="row"><label class="wide">影片網址<input data-nurl value="${esc(noteHref(n))}" placeholder="貼上「分享」的整段文字，或影片網址" autocomplete="off"></label>${noteLink(n)}<button class="btn" data-act="note-title"${needTitle(n)?'':' hidden'}>用影片標題</button></div>
+  <div class="nvs">${vidsHtml(n)}</div>
+  <label class="lb nadd">加入影片（可以一次貼很多支）<input data-nurl placeholder="貼上「分享」的整段文字，或影片網址" autocomplete="off"></label>
   <p class="msg" data-msg hidden></p>
   <div class="row"><label>⏰ 幾天提醒一次<select data-rem>${remOpts(n)}</select></label><label class="wide">要做什麼<input data-f="remDo" value="${esc(n.remDo)}" placeholder="例：去領探索派遣"></label></div>
   <p class="msg" data-rmsg${n.remAt?'':' hidden'}>${esc(remInfo(n))}</p>
@@ -731,7 +743,7 @@ function nCard(n){
 const BMK='javascript:'+encodeURIComponent(`(()=>{const st=window.__INITIAL_STATE__||{},us=(st.videoData&&st.videoData.ugc_season)||st.sectionsInfo;let out='',n=0,msg;if(us&&Array.isArray(us.sections)){us.sections.forEach(x=>{out+='## '+(x.title||'')+'\\n';(x.episodes||[]).forEach(e=>{if(!e.bvid)return;out+=e.bvid+' '+String(e.title||(e.arc&&e.arc.title)||'').replace(/\\s+/g,' ')+'\\n';n++})});msg='已複製合集「'+(us.title||'')+'」全部 '+n+' 支影片（含分類）。'}else{const m=new Map();document.querySelectorAll('a[href*="BV"]').forEach(a=>{const b=(a.href.match(/BV[0-9A-Za-z]{10}/)||[])[0];if(!b)return;const t=(a.title||a.textContent||'').trim().replace(/\\s+/g,' ');const sc=(a.title?1000:0)+t.length;const o=m.get(b);if(!o||sc>o.sc)m.set(b,{t,sc})});m.forEach((o,b)=>{out+=b+' '+o.t+'\\n';n++});msg='已複製這一頁 '+n+' 支影片。\\n\\n合集有好幾頁的話：打開合集裡任何一支影片，在影片頁按這個書籤，可以一次複製全部。'}if(!n){alert('這頁找不到影片。請打開合集裡任何一支影片，在影片頁再按一次。');return}const ok=()=>alert(msg+'\\n回到原神記事本的「批量匯入」貼上。');(navigator.clipboard?navigator.clipboard.writeText(out):Promise.reject()).then(ok,()=>prompt('請按 Ctrl+C 複製下面的文字：',out))})()`);
 let batch={text:'',rows:[]};
 function batchForm(){return`<form class="fm" id="fm"><h2>批量匯入</h2>
-  <p>貼上很多影片網址、BV 號，或用下面的書籤按鈕從 Bilibili 清單頁複製的文字。每支影片會自動讀標題，判斷是寶箱影片還是任務。</p>
+  <p>貼上很多影片網址、BV 號，或用下面的書籤按鈕從 Bilibili 清單頁複製的文字。每支影片會自動讀標題，判斷要存到「探索」還是「任務」。</p>
   <textarea name="batch" placeholder="一行一支，例如：&#10;https://www.bilibili.com/video/BV…&#10;https://www.bilibili.com/video/BV…">${esc(batch.text)}</textarea>
   <div id="bt-rows">${batchRowsHtml()}</div>
   <div><span class="lb">地區（全部設成同一個；不選就依合集分類、標題自動判斷）</span><div class="rcs">${regionChips([draft.region],'pick-region')}</div>
@@ -744,7 +756,7 @@ function batchForm(){return`<form class="fm" id="fm"><h2>批量匯入</h2>
     <p class="lb">在收藏夾或清單頁按的話，只會複製畫面上那一頁。重複的會自動跳過。</p></details>
   <div class="tools" style="margin:0"><button type="button" class="btn pri" data-act="batch-import" id="bt-go">${batchBtnLabel()}</button><button type="button" class="btn" data-act="batch-back">改回一支一支新增</button><button type="button" class="btn" data-act="add-cancel">取消</button></div></form>`}
 const hasBv=bv=>[...S.videos.values(),...S.quests.values()].some(x=>x.bv===bv);
-function classRow(r){if(r.manual)return;const c=classify(r.title||'',r.bv,r.sec||'');r.kind=c.kind;r.qtype=c.qtype;r.kinds=c.kinds;r.to=c.kind==='quest'?'q':'v'}
+function classRow(r){if(r.manual)return;const c=classify(r.title||'',r.bv,r.sec||'');r.kind=c.kind;r.qtype=c.qtype;r.kinds=c.kinds;r.to=c.kind==='quest'||(tab==='quests'&&c.kind!=='chest')?'q':'v'}
 // 從貼上的文字找出所有 BV 號（照順序、不重複）；同一行的其他文字當標題
 const seasonText=eps=>{let sec=null;return eps.map(e=>(e.sec!==sec?(sec=e.sec,'## '+sec+'\n'):'')+e.bv+' '+e.title).join('\n')};
 function parseBatch(){
@@ -768,10 +780,10 @@ async function queueBatch(){if(bq)return;bq=true;
   bq=false}
 function batchRowsHtml(){const R=batch.rows;if(!R.length)return'<p class="lb">還沒找到 BV 號。</p>';
   const left=R.filter(r=>!r.tried).length;
-  return`<p class="lb">找到 ${R.length} 支${left?`，讀取標題中…（還剩 ${left} 支）`:''}。勾選要匯入的，右邊可以改存到哪裡。</p><div class="brs">${R.map((r,i)=>`${r.sec&&(i===0||R[i-1].sec!==r.sec)?secHead(r.sec):''}<label class="br${r.dup?' dup':''}"><input type="checkbox" data-bi="${i}"${r.on?' checked':''}><span class="bt">${esc(r.title||r.bv)}${r.dup?' <small>已在記事本</small>':''}</span><select data-bk="${i}" aria-label="存到"><option value="v"${r.to!=='q'?' selected':''}>${r.kind==='chest'||r.kind==='both'?'🧭 寶箱影片':'影片'}</option><option value="q"${r.to==='q'?' selected':''}>📜 任務</option></select></label>`).join('')}</div>`}
+  return`<p class="lb">找到 ${R.length} 支${left?`，讀取標題中…（還剩 ${left} 支）`:''}。勾選要匯入的，右邊可以改存到哪裡。</p><div class="brs">${R.map((r,i)=>`${r.sec&&(i===0||R[i-1].sec!==r.sec)?secHead(r.sec):''}<label class="br${r.dup?' dup':''}"><input type="checkbox" data-bi="${i}"${r.on?' checked':''}><span class="bt">${esc(r.title||r.bv)}${r.dup?' <small>已在記事本</small>':''}</span><select data-bk="${i}" aria-label="存到"><option value="v"${r.to!=='q'?' selected':''}>${r.kind==='chest'||r.kind==='both'?'🧭 探索（寶箱）':'探索'}</option><option value="q"${r.to==='q'?' selected':''}>📜 任務</option></select></label>`).join('')}</div>`}
 function secHead(sec){const rs=batch.rows.filter(r=>r.sec===sec),on=rs.filter(r=>r.on).length,g=guessRegion(sec);
   return`<label class="br bsec"><input type="checkbox" data-bsec="${esc(sec)}"${on===rs.length?' checked':''}${on&&on<rs.length?' data-mixed':''}><span class="bt">${esc(sec)}<small> ${on}/${rs.length} 支${g?` → ${esc(g)}`:''}</small></span></label>`}
-function batchBtnLabel(){const on=batch.rows.filter(r=>r.on),nq=on.filter(r=>r.to==='q').length,nv=on.length-nq,wait=on.some(r=>!r.title);return on.length?`匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}${wait?'（標題會自動補上）':''}`:'匯入'}
+function batchBtnLabel(){const on=batch.rows.filter(r=>r.on),nq=on.filter(r=>r.to==='q').length,nv=on.length-nq,wait=on.some(r=>!r.title);return on.length?`匯入 ${nv} 個探索${nq?`、${nq} 個任務`:''}${wait?'（標題會自動補上）':''}`:'匯入'}
 function drawBatch(){const d=$('#bt-rows'),b=$('#fm .brs'),st=b?b.scrollTop:0;if(d){d.innerHTML=batchRowsHtml();const b2=$('#fm .brs');if(b2)b2.scrollTop=st;d.querySelectorAll('[data-mixed]').forEach(x=>x.indeterminate=true)}const g=$('#bt-go');if(g){g.textContent=batchBtnLabel();g.disabled=!batch.rows.some(r=>r.on)}}
 function batchImport(){
   const sel=batch.rows.filter(r=>r.on);if(!sel.length)return;
@@ -782,12 +794,12 @@ function batchImport(){
     else{k='videos';it={id:newId(),region,title,bv:r.bv,p:1,t:0,pages:pageCache[r.bv],kinds:r.kind&&r.kind!=='quest'?r.kinds:[],st:'未開始',note:''};nv++}
     save(k,it);it.updated=base-i}); // 照清單順序排
   bulk=false;lsSave();adding=false;batch={text:'',rows:[]};draft={region:'',title:'',url:'',touched:false,msg:'',cls:null};formErr='';
-  if(nq&&!nv){tab='quests';try{localStorage.setItem('gnb-tab',tab)}catch(e){}}
-  render();toast(`已匯入 ${nv} 支影片${nq?`、${nq} 個任務`:''}${wait?`，${wait} 個標題讀取中，會自動補上`:''}`);
+  const to=nq&&!nv?'quests':nv&&!nq?'videos':tab;if(to!==tab){tab=to;try{localStorage.setItem('gnb-tab',tab)}catch(e){}}
+  render();toast(`已匯入 ${nv} 個探索${nq?`、${nq} 個任務`:''}${wait?`，${wait} 個標題讀取中，會自動補上`:''}`);
 }
 function addForm(){
-  if(tab==='videos'&&draft.mode==='batch')return batchForm();
-  if(tab==='videos')return`<form class="fm" id="fm"><h2>新增影片</h2>
+  if(draft.mode==='batch')return batchForm();
+  if(tab==='videos')return`<form class="fm" id="fm"><h2>新增探索</h2>
     <button type="button" class="tbtn" data-act="batch-open" style="justify-self:start">📋 一次匯入很多支（清單、合集）</button>
     <label>1. 貼上 Bilibili 網址<input name="url" value="${esc(draft.url)}" placeholder="https://www.bilibili.com/video/BV…" required autocomplete="off"></label>
     <label>2. 影片標題（貼上網址後自動填入，可以直接修改）<input name="title" value="${esc(draft.title)}" placeholder="例：納塔全寶箱 上集"></label>
@@ -797,17 +809,22 @@ function addForm(){
     <input name="region" list="regions" value="${esc(draft.region)}" placeholder="點上面的地區，或自己輸入" required aria-label="地區"></div>
     <p class="${formErr?'err':''}">${esc(formErr||'網址裡的分P（p=）和時間（t=）會一起讀進來。b23.tv 短網址請先在瀏覽器打開，再複製完整網址。')}</p>
     <div class="tools" style="margin:0"><button class="btn pri">新增</button><button type="button" class="btn" data-act="add-cancel">取消</button></div></form>`;
-  return`<form class="fm" id="fm"><h2>新增任務</h2><div class="g">
-    <label>任務名稱<input name="title" required></label>
-    <label>類型<select name="type">${opts(QTYPES,'世界任務')}</select></label>
-    <label>地區<select name="region"><option value="">未分類</option>${opts(allRegions(),'')}</select></label>
-    <label>狀態<select name="st">${opts(QSTAT,'進行中')}</select></label></div>
+  return`<form class="fm" id="fm"><h2>新增任務</h2>
+    <button type="button" class="tbtn" data-act="batch-open" style="justify-self:start">📋 一次匯入很多支（清單、合集）</button>
+    <label>1. 貼上攻略影片網址（自動填任務名稱、類型、地區；沒有影片可以不填）<input name="url" value="${esc(draft.url)}" placeholder="貼上「分享」的整段文字，或影片網址" autocomplete="off"></label>
+    <p class="msg" id="fm-msg">${esc(draft.msg)}</p>
+    <div class="kind" id="fm-kind">${kindHtml()}</div>
+    <label>2. 任務名稱（可以直接修改）<input name="title" value="${esc(draft.title)}" placeholder="例：勇者的歸途"></label>
+    <div class="g"><label>類型<select name="type">${opts(QTYPES,draft.qtype||'世界任務')}</select></label>
+    <label>地區<select name="region"><option value="">未分類</option>${opts(allRegions(),draft.region)}</select></label>
+    <label>狀態<select name="st">${opts(QSTAT,draft.st||'進行中')}</select></label></div>
+    <p class="err"${formErr?'':' hidden'}>${esc(formErr)}</p>
     <div class="tools" style="margin:0"><button class="btn pri">新增</button><button type="button" class="btn" data-act="add-cancel">取消</button></div></form>`;
 }
 
 function renderList(){
   const L=$('#list'),items=filtered();let h=adding&&tab!=='notes'?addForm():'';
-  if(!S[tab].size&&!adding)h+=`<div class="empty">${{videos:'還沒有影片。按「新增影片」貼上 Bilibili 攻略網址就能開始記錄。',quests:'還沒有任務紀錄。',notes:'還沒有筆記。'}[tab]}<br><button class="btn" data-act="sample">載入範例資料看看</button></div>`;
+  if(!S[tab].size&&!adding)h+=`<div class="empty">${{videos:'還沒有探索紀錄。按「新增探索」貼上 Bilibili 攻略網址就能開始記錄。',quests:'還沒有任務紀錄。按「新增任務」貼上攻略影片網址，或自己輸入任務名稱。',notes:'還沒有筆記。'}[tab]}<br><button class="btn" data-act="sample">載入範例資料看看</button></div>`;
   else if(!items.length&&!adding)h+=`<div class="empty">沒有符合條件的項目。</div>`;
   h+=items.map(tab==='videos'?vCard:tab==='quests'?qCard:nCard).join('');
   L.innerHTML=h;freshId='';
@@ -827,12 +844,14 @@ function kindHtml(){let h='';
   const sz=lastBv&&seasonCache[lastBv];
   if(sz&&sz.eps.length>1)h+=`<p>這支影片在合集「${esc(sz.title)}」裡，共 ${sz.eps.length} 支。</p><div class="acts"><button type="button" class="btn" data-act="batch-season">匯入整個合集</button></div>`;
   return kindOne()+h}
-function kindOne(){const k=draft.cls&&draft.cls.kind;if(!k)return'';
+function kindOne(){const k=draft.cls&&draft.cls.kind;if(!k||tab==='quests')return''; // 已經在「新增任務」，不用再問要存哪裡
   const toQ=`<button type="button" class="btn" data-act="add-as-quest">存到「任務」（${esc(draft.cls.qtype)}）</button>`;
   if(k==='chest')return`<p>🧭 看起來是<b>寶箱收集影片</b>，新增後會直接打開${draft.cls.kinds.map(x=>CNT[x].name).join('、')}計數。</p>`;
-  if(k==='quest')return`<p>📜 看起來是<b>任務攻略</b>（${esc(draft.cls.qtype)}）。</p><div class="acts">${toQ}<span class="lb">或照樣按「新增」存成影片</span></div>`;
-  return`<p>寶箱和任務都有提到，要存到哪裡？</p><div class="acts">${toQ}<span class="lb">按「新增」就存成影片並打開${draft.cls.kinds.map(x=>CNT[x].name).join('、')}計數</span></div>`}
-function reclassify(){const r=parseBili(draft.url);draft.cls=r.bv||draft.title?classify(draft.title||'',r.bv):null;const d=$('#fm-kind');if(d)d.innerHTML=kindHtml()}
+  if(k==='quest')return`<p>📜 看起來是<b>任務攻略</b>（${esc(draft.cls.qtype)}）。</p><div class="acts">${toQ}<span class="lb">或照樣按「新增」存到「探索」</span></div>`;
+  return`<p>寶箱和任務都有提到，要存到哪裡？</p><div class="acts">${toQ}<span class="lb">按「新增」就存到「探索」並打開${draft.cls.kinds.map(x=>CNT[x].name).join('、')}計數</span></div>`}
+function reclassify(){const r=parseBili(draft.url);draft.cls=r.bv||draft.title?classify(draft.title||'',r.bv):null;const d=$('#fm-kind');if(d)d.innerHTML=kindHtml();
+  // 新增任務：照影片猜類型；自己選過類型就不改
+  if(tab==='quests'&&draft.cls&&!draft.typeSet){draft.qtype=draft.cls.qtype;const t=$('#fm [name=type]');if(t)t.value=draft.qtype}}
 function syncChips(){document.querySelectorAll('#fm .rc').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===draft.region))}
 function pickRegion(r){draft.region=r;const i=$('#fm [name=region]');if(i)i.value=r;syncChips()}
 function setDraftTitle(t){draft.title=t;const i=$('#fm [name=title]');if(i)i.value=t;if(!draft.region){const g=guessRegion(t);if(g)pickRegion(g)}reclassify()}
@@ -880,19 +899,26 @@ main.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='q'){q=el.value;renderList();return}
   if(el.matches('[data-upd]')){updFromUrl(el);return}
-  if(el.matches('[data-nurl]')){noteUrl(el,e.inputType==='insertFromPaste');return}
-  if(el.form&&el.form.id==='fm'&&tab==='videos'){
+  if(el.matches('[data-nurl]')){if(e.inputType==='insertFromPaste'||String(e.data||'').length>11)noteUrl(el);return}
+  if(el.form&&el.form.id==='fm'){
     if(el.name==='url'){draft.url=el.value;onUrl();if(!parseBili(draft.url).bv)reclassify()}
     else if(el.name==='title'){draft.title=el.value;draft.touched=!!el.value.trim();reclassify()}
     else if(el.name==='region'){draft.region=el.value.trim();syncChips()}
     else if(el.name==='batch'){batch.text=el.value;parseBatch()}
+    else if(el.name==='type'){draft.qtype=el.value;draft.typeSet=true}
+    else if(el.name==='st')draft.st=el.value;
     return;
   }
   const f=el.dataset.f;if(!f)return;const{k,it}=ctx(el);if(!it)return;
-  if(['title','note','body','region','remDo'].includes(f)){it[f]=el.value;save(k,it,700);if(k==='notes'){noteBtn(it);if(it.remAt)remSoon()}}
+  if(['title','note','body','region','remDo'].includes(f)){it[f]=el.value;save(k,it,700);if(k==='notes'&&it.remAt)remSoon()}
   else if(f==='ver'){it.ver=el.value.trim();save(k,it,700)}
   else if(f==='tags'){it.tags=[...new Set([...(it.tags||[]).filter(t=>REGIONS.includes(t)),...el.value.split(/[\s,，、]+/).filter(Boolean)])];save(k,it,700)}
 });
+// 用貼上事件拿原始文字：單行輸入框會把換行拿掉，一次貼好幾行網址會黏在一起
+main.addEventListener('paste',e=>{const el=e.target;if(!el.matches('[data-nurl]')||!e.clipboardData)return;
+  const t=e.clipboardData.getData('text');if(parseVids(t).length){e.preventDefault();noteUrl(el,t)}});
+main.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('[data-nurl],[data-nvt]'))e.target.blur()});
+main.addEventListener('focusout',e=>{if(e.target.matches('[data-nvt]')){const{it}=ctx(e.target);setTimeout(()=>{if(it)patchNote(it)},0)}});
 main.addEventListener('change',e=>{
   const el=e.target;
   // 自己打的、貼上的簡體字，離開欄位時轉成繁體
@@ -901,7 +927,8 @@ main.addEventListener('change',e=>{
   if(el.dataset.bi!=null){const r=batch.rows[+el.dataset.bi];if(r)r.on=el.checked;drawBatch();return}
   if(el.dataset.bsec!=null){const st=$('#fm .brs').scrollTop;batch.rows.forEach(r=>{if(r.sec===el.dataset.bsec&&(!r.dup||!el.checked))r.on=el.checked});drawBatch();const b=$('#fm .brs');if(b)b.scrollTop=st;return}
   if(el.dataset.bk!=null){const r=batch.rows[+el.dataset.bk];if(r){r.to=el.value;r.manual=true}drawBatch();return}
-  if(el.matches('[data-nurl]')){noteUrl(el,true);return}
+  if(el.matches('[data-nurl]')){noteUrl(el);return}
+  if(el.matches('[data-nvt]')){const{it}=ctx(el),v=it&&vids(it)[+el.dataset.nvt];if(v){v.title=toTrad(el.value.trim());if(v.title){noteRegion(it,v.title);if(!String(it.title||'').trim())it.title=v.title}save('notes',it)}return}
   if(el.matches('[data-rem]')){const{it}=ctx(el),d=+el.value||0;if(it&&el.value!=='once')setRem(it.id,d?dayStart(Date.now(),d):0,d);return}
   if(el.id==='fRegion'){fRegion=el.value;renderList();return}
   if(el.id==='fStat'){fStat=el.value;renderList();return}
@@ -934,8 +961,11 @@ main.addEventListener('submit',e=>{
     freshId=it.id;save('videos',it);adding=false;formErr='';draft={region:'',title:'',url:'',touched:false,msg:''};render();
     if(it.title===r.bv){const c=document.querySelector(`[data-id="${it.id}"]`);if(c)cardTitle(c,'videos',it,true)} // 送出時還沒讀到標題，就再讀一次
     return;
-  }else{const it={id:newId(),title:d.title.trim(),type:d.type,region:d.region.trim(),st:d.st,vid:'',bv:'',p:1,t:0,note:''};freshId=it.id;save('quests',it)}
-  adding=false;formErr='';render();
+  }else{const r=parseBili(d.url);
+    formErr=d.url.trim()&&!r.bv?'找不到 BV 號，請貼上完整的影片網址，或把網址欄清空。':!d.title.trim()&&!r.bv?'請輸入任務名稱，或貼上影片網址。':'';
+    if(formErr){renderList();return}
+    const it={id:newId(),title:d.title.trim()||titleCache[r.bv]||r.bv,type:d.type,region:d.region.trim(),st:d.st,vid:'',bv:r.bv,p:r.p||1,t:r.t||0,note:''};freshId=it.id;save('quests',it)}
+  adding=false;formErr='';draft={region:'',title:'',url:'',touched:false,msg:'',cls:null};render();
 });
 
 document.addEventListener('click',e=>{
@@ -967,7 +997,7 @@ document.addEventListener('click',e=>{
   if(a==='backup-now'){backupNow().then(say);return}
   if(a==='wipe-ask'){const n=KINDS.map(k=>S[k].size),W=$('#wipe');
     if(!n[0]&&!n[1]&&!n[2]){W.innerHTML='<p class="st-note">目前沒有資料。</p>';return}
-    W.innerHTML=`<p class="wipe-q">確定要刪除 <b>${n[0]} 支影片、${n[1]} 個任務、${n[2]} 則筆記</b>？刪除後 10 秒內可以按「復原」，之後就救不回來了。</p>
+    W.innerHTML=`<p class="wipe-q">確定要刪除 <b>${n[0]} 個探索、${n[1]} 個任務、${n[2]} 則筆記</b>？刪除後 10 秒內可以按「復原」，之後就救不回來了。</p>
       <button class="btn pri" data-act="wipe-backup">先備份，再刪除</button><button class="btn danger fill" data-act="wipe-go">直接刪除</button><button class="btn" data-act="wipe-cancel">取消</button>`;
     W.querySelector('[data-act=wipe-backup]').focus();return}
   if(a==='wipe-cancel'){$('#wipe').innerHTML='<button class="btn danger" data-act="wipe-ask">刪除全部資料…</button>';return}
@@ -985,7 +1015,10 @@ document.addEventListener('click',e=>{
   const{c,k,it}=ctx(b);if(!it)return;
   if(a==='c-'||a==='c+'){const key=b.dataset.c,o=it[key]||{};setCnt(c,k,it,key,(o.got||0)+(a==='c+'?1:-1),null);return}
   if(a==='p-'||a==='p+'){it.p=Math.max(1,(it.p||1)+(a==='p+'?1:-1));c.querySelector('[data-f=p]').value=it.p;save(k,it);updLink(c,it)}
-  else if(a==='note-title')noteTitle(it,true);
+  else if(a==='nv-edit'){const i=+b.dataset.i,v=vids(it)[i];if(!v)return;
+    b.parentNode.innerHTML=`<input data-nvt="${i}" value="${esc(v.title)}" placeholder="影片標題" aria-label="影片標題">`;const x=c.querySelector(`[data-nvt="${i}"]`);x.focus();x.select()}
+  else if(a==='nv-del'){const i=+b.dataset.i,v=vids(it)[i];if(!v)return;it.vids.splice(i,1);save('notes',it);patchNote(it);
+    toast(`已移除「${vidName(v)}」`,()=>{const n=S.notes.get(it.id);if(n){vids(n).splice(i,0,v);save('notes',n);patchNote(n)}})}
   else if(a==='fetch-title')cardTitle(c,k,it,true);
   else if(a==='tog-tag'){const r=b.dataset.r,tg=it.tags||[];it.tags=tg.includes(r)?tg.filter(t=>t!==r):[...tg,r];save(k,it);render()}
   else if(a==='del'){
@@ -1034,7 +1067,7 @@ async function importAch(text){
     if(!hit)return;if(it.st==='完成'){already++;return}
     changed.push([k,it,it.st]);it.st='完成'}));
   bulk=true;changed.forEach(([k,it])=>save(k,it));bulk=false;lsSave();render();
-  const msg=`讀到 ${n} 個已完成的成就，${changed.length} 個任務／影片改成完成${already?`（另外 ${already} 個本來就是完成）`:''}。`;
+  const msg=`讀到 ${n} 個已完成的成就，${changed.length} 個任務／探索改成完成${already?`（另外 ${already} 個本來就是完成）`:''}。`;
   if(changed.length){closeSettings();toast(msg,()=>{bulk=true;changed.forEach(([k,it,st])=>{it.st=st;save(k,it)});bulk=false;lsSave();render();toast('已復原')},10000)}
   return changed.length||already?msg:msg+'標題裡要有成就名稱（例如《勇者的歸途》）或任務名稱才對得到。';
 }
@@ -1061,7 +1094,7 @@ function sample(){
   save('videos',{id:newId(),region:'楓丹',title:'楓丹水下寶箱合集（範例）',bv:'BV1F2G3H4J5K',p:1,t:0,st:'未開始',note:''});
   save('quests',{id:newId(),title:'解鎖遺跡大門的世界任務（範例）',type:'世界任務',region:'納塔',st:'進行中',vid:v1,bv:'',p:1,t:0,note:'解完才能開上集 P2 5:32 之後的寶箱。'});
   save('quests',{id:newId(),title:'魔神任務最新章節（範例）',type:'魔神任務',region:'',st:'未接',vid:'',bv:'',p:1,t:0,note:''});
-  save('notes',{id:newId(),title:'解謎小抄（範例）',tags:['解謎','納塔'],body:'火把解謎：先看地上的圖案順序再點。\n卡關的寶箱記在影片備註，之後回來補。'});
+  save('notes',{id:newId(),title:'解謎小抄（範例）',tags:['解謎','納塔'],body:'火把解謎：先看地上的圖案順序再點。\n卡關的寶箱記在探索的備註，之後回來補。'});
   render();
 }
 const dataText=()=>{const o={};KINDS.forEach(k=>o[k]=[...S[k].values()]);return JSON.stringify(o)};
