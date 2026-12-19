@@ -421,10 +421,13 @@ function biliUrl(bv,p,t){if(!/^BV[0-9A-Za-z]{10}$/.test(bv||''))return'';return'
 // 從網址解析 BV 號、分P、時間
 // t= 是秒（可能有小數，例如 t=332.5）；App 分享的 start_progress= 是毫秒
 function parseBili(u){u=String(u);const m=u.match(/BV[0-9A-Za-z]{10}/),p=u.match(/[?&]p=(\d+)/),t=u.match(/[?&]t=(\d+)/),sp=u.match(/[?&]start_progress=(\d+)/);return{bv:m?m[0]:'',p:p?+p[1]:0,t:t?+t[1]:sp?Math.floor(sp[1]/1000):0}}
-// Bilibili「分享」複製出來的文字長這樣：【影片標題-哔哩哔哩】 https://b23.tv/xxx
-// 取最外層的【】，標題裡常常還有【原神】
-// 只認 Bilibili 分享文字「【標題-哔哩哔哩】 網址」；標題本身的【5.2成就】不算
-function shareTitle(u){const m=String(u).match(/【(.+?)[-_]\s*(?:哔哩哔哩|嗶哩嗶哩|bilibili)[^】]*】/i);return m?m[1].trim():''}
+// Bilibili「分享」複製出來的文字有兩種：「【影片標題-哔哩哔哩】 網址」「【影片標題】 網址」
+// 標題裡常常還有【原神】，所以要找跟第一個【配成一對的】；那個】後面直接接網址才算分享文字
+// 標題本身的【5.2成就】《…》後面還有字，不算
+function shareTitle(u){const s=String(u),a=s.indexOf('【');let n=0,t='';
+  if(a>=0)for(let i=a;i<s.length;i++){if(s[i]==='【')n++;else if(s[i]==='】'&&!--n){if(/^\s*https?:\/\//i.test(s.slice(i+1)))t=s.slice(a+1,i);break}}
+  if(!t){const m=s.match(/【(.+?)[-_]\s*(?:哔哩哔哩|嗶哩嗶哩|bilibili)[^】]*】/i);t=m?m[1]:''}
+  return t.replace(/[-_]\s*(?:哔哩哔哩|嗶哩嗶哩|bilibili)[^】]*$/i,'').trim()}
 // 向 Bilibili 讀影片標題（用 JSONP，本機開檔也能用）
 const titleCache={},pageCache={},pageTried={},infoCache={},seasonCache={}; // seasonCache：影片所屬合集的影片清單 // infoCache：簡介、分P名稱，用來判斷是寶箱還是任務 // pageCache：每支影片有幾個P
 function fetchTitle(bv){
