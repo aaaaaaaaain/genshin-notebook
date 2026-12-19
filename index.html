@@ -488,24 +488,29 @@ let pageBusy=false;
 // 背景補資料：沒有標題（或標題還是 BV 號）的影片、任務補標題；不知道P數的影片補P數
 // 一支一支讀，讀不到就算了，這次打開不會再重試；補資料不會改到「更新於」
 const noTitle=x=>!String(x.title||'').trim()||x.title===x.bv;
+// Bilibili 有時會擋（問得越密越容易擋）。被擋就停下來，30 秒、1 分、2 分…後再試；同一支最多試 5 次
+const MAX_TRY=5,isBlocked=e=>/network|timeout/.test(e&&e.message||'');
+let fillWait=0,fillFails=0;
+const noteFail=(bv,e)=>{pageTried[bv]=isBlocked(e)?(pageTried[bv]||0)+1:MAX_TRY}; // 影片不存在之類的，再試也沒用
+function fillLater(){fillFails++;clearTimeout(fillWait);fillWait=setTimeout(()=>{fillWait=0;fillPages()},Math.min(3e4*2**(fillFails-1),6e5))}
 async function fillPages(){
-  if(pageBusy)return;
+  if(pageBusy||fillWait)return;
   const isV=x=>S.videos.get(x.id)===x,ok=x=>/^BV[0-9A-Za-z]{10}$/.test(x.bv||'');
   const v=[...S.videos.values(),...S.quests.values(),...[...S.notes.values()].flatMap(vids)].find(x=>ok(x)&&(
     (noTitle(x)&&titleCache[x.bv])||(isV(x)&&!x.pages&&pageCache[x.bv])||
-    ((noTitle(x)||(isV(x)&&!x.pages))&&!pageTried[x.bv])));
+    ((noTitle(x)||(isV(x)&&!x.pages))&&(pageTried[x.bv]||0)<MAX_TRY)));
   if(!v)return;
   pageBusy=true;
-  if(!titleCache[v.bv]){pageTried[v.bv]=1;try{await fetchTitle(v.bv)}catch(e){}}
+  if(!titleCache[v.bv]){try{await fetchTitle(v.bv);fillFails=0;pageTried[v.bv]=MAX_TRY}catch(e){noteFail(v.bv,e);if(isBlocked(e)){pageBusy=false;fillLater();return}}}
   const t=titleCache[v.bv],n=pageCache[v.bv];let changed=false;
-  if(t)S.notes.forEach(x=>{if(fillVid(x,v.bv,t)){save('notes',x,0,false);changed=true}});
+  if(t)S.notes.forEach(x=>{if(fillVid(x,v.bv,t)){save('notes',x,0,false);patchNote(x);if(!vids(x).some(y=>y.bv&&!y.title))noteMsg(x.id,'✓ 已補上標題')}});
   ['videos','quests'].forEach(k=>S[k].forEach(x=>{if(x.bv!==v.bv)return;let ch=false;
     if(t&&noTitle(x)){x.title=t;ch=true;
       if(!x.region){const g=guessRegion(t);if(g)x.region=g}
       if(k==='videos'&&!(x.kinds||[]).length){const c=classify(t,x.bv);if(c.kind&&c.kind!=='quest')x.kinds=c.kinds}}
     if(k==='videos'&&n&&!x.pages){x.pages=n;if((x.p||1)>n)x.p=n;ch=true}
     if(ch){save(k,x,0,false);changed=true}}));
-  pageBusy=false;if(changed)renderSoon();setTimeout(fillPages,300);
+  pageBusy=false;if(changed)renderSoon();setTimeout(fillPages,800);
 }
 // ===== 判斷影片是「寶箱一條龍」還是「任務」 =====
 // 標題裡的字算 3 分，簡介、分P名稱裡的算 1 分；哪邊分數高就是哪一種
@@ -684,10 +689,10 @@ async function addVids(n,text){
   const done='✓ '+[add?`已加入 ${add} 支影片`:'',upd?`${upd} 支已經有了，已更新`:''].filter(Boolean).join('，');
   const need=[...new Set(L.filter(v=>v.bv).map(v=>v.bv))].filter(b=>n.vids.some(v=>v.bv===b&&!v.title));
   if(need.length)noteMsg(n.id,`${done}，讀取標題中…`);let bad=0;
-  for(const b of need){pageTried[b]=1;try{const t=await fetchTitle(b),c=S.notes.get(n.id);if(c&&fillVid(c,b,t)){save('notes',c);patchNote(c)}}catch(e){bad++}}
+  for(const b of need){try{const t=await fetchTitle(b),c=S.notes.get(n.id);if(c&&fillVid(c,b,t)){save('notes',c);patchNote(c)}}catch(e){bad++;noteFail(b,e);if(isBlocked(e)&&!fillWait)fillLater()}}
   const c=S.notes.get(n.id);if(!c)return true;
   const left=L.some(v=>v.url&&!v.title);
-  noteMsg(n.id,done+(bad?`。有 ${bad} 支讀不到標題（Bilibili 擋住或沒有網路），再貼一次 Bilibili「分享」複製的整段文字就會補上，或按 ✎ 自己輸入。`:left?'。這個網站讀不到標題，可以按 ✎ 自己輸入。':''));
+  noteMsg(n.id,done+(bad?`。有 ${bad} 支暫時讀不到標題（Bilibili 擋住或沒有網路），會自動再試。想馬上有標題，就再貼一次 Bilibili「分享」複製的整段文字，或按 ✎ 自己輸入。`:left?'。這個網站讀不到標題，可以按 ✎ 自己輸入。':''));
   return true}
 // 貼上就加入；自己打的等離開欄位或按 Enter
 function noteUrl(el,text){const{it}=ctx(el);if(!it)return;const t=String(text??el.value).trim();if(!t)return;
@@ -773,9 +778,9 @@ function parseBatch(){
 }
 // 一支一支讀標題、簡介（判斷更準，也知道P數）；讀不到就用貼上的標題
 let bq=false;
-async function queueBatch(){if(bq)return;bq=true;
+async function queueBatch(){if(bq)return;bq=true;let no=0; // 連續 3 支被擋就不再問，匯入後會在背景慢慢補
   for(;;){const r=batch.rows.find(x=>!x.tried);if(!r||!adding||draft.mode!=='batch')break;r.tried=1;
-    try{const t=await fetchTitle(r.bv);if(!r.title)r.title=t}catch(e){}
+    try{const t=await fetchTitle(r.bv);if(!r.title)r.title=t;no=0}catch(e){if(isBlocked(e)&&++no>=3)batch.rows.forEach(x=>{x.tried=1})}
     classRow(r);drawBatch();await new Promise(z=>setTimeout(z,150))}
   bq=false}
 function batchRowsHtml(){const R=batch.rows;if(!R.length)return'<p class="lb">還沒找到 BV 號。</p>';
