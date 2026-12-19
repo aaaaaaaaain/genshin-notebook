@@ -632,22 +632,26 @@ function putNoteTitle(n,t,force){
   noteBtn(n);noteMsg(n.id,'✓ 已讀取標題');
   if(own)toast('已換成影片標題',()=>{const c=S.notes.get(n.id);if(c){c.title=old;c.tags=tg;save('notes',c);render()}});
 }
+const shared={}; // 貼過的分享文字裡的標題；Bilibili 擋住時，按「用影片標題」就用這個
 function noteTitle(n,force){const bv=n.bv;if(!bv)return;noteMsg(n.id,'讀取標題中…');
   const cur=()=>{const c=S.notes.get(n.id);return c&&c.bv===bv?c:null};
-  fetchTitle(bv).then(t=>{const c=cur();if(c)putNoteTitle(c,t,force)},()=>{if(cur())noteMsg(n.id,'讀不到標題（可能沒網路或 Bilibili 擋住），請自己輸入標題。')})}
+  fetchTitle(bv).then(t=>{const c=cur();if(c)putNoteTitle(c,t,force)},()=>{const c=cur();if(c&&shared[bv])putNoteTitle(c,shared[bv],force);else if(c&&(force||noTitle(c)))noteMsg(n.id,'讀不到標題（Bilibili 擋住或沒有網路）。改貼 Bilibili「分享」複製的整段文字就會有標題，或自己輸入。')})}
 // final＝貼上或離開欄位；一個字一個字打的時候，等看到 BV 號才處理
 function noteUrl(el,final){
-  const{c,it}=ctx(el);if(!it)return;const raw=el.value.trim(),r=parseBili(raw),st=shareTitle(raw),u=(raw.match(/https?:\/\/\S+/i)||[''])[0];
+  const{c,it}=ctx(el);if(!it)return;const all=el.value.trim(),st=shareTitle(all);
+  const raw=st?all.slice(all.indexOf('【')):all; // 欄位裡原本有網址、又貼在後面：只看剛貼上的分享文字
+  const r=parseBili(raw),u=(raw.match(/https?:\/\/\S+/i)||[''])[0];
   if(!r.bv&&raw&&!final)return;
   if(raw&&!r.bv&&!u){noteMsg(it.id,'看不出網址，請貼 https:// 開頭的影片網址。');return}
+  if(st&&r.bv)shared[r.bv]=st;
   const before=noteHref(it),bv0=it.bv||'';
   it.bv=r.bv;it.url=r.bv?'':u;it.p=r.bv?r.p||1:1;it.t=r.bv?r.t:0;
   const now=noteHref(it);if(final)el.value=now;
-  if(now===before)return;
+  if(now===before){if(st&&st!==it.title)putNoteTitle(it,st);return} // 同一支影片再貼一次分享文字，也要補標題
   save('notes',it);c.querySelector('[data-link]').outerHTML=noteLink(it);noteBtn(it);
   if(!now){noteMsg(it.id,'');return}
-  if(r.bv&&r.bv===bv0)return; // 同一支影片，只改了分P或時間
   if(st)putNoteTitle(it,st);
+  else if(r.bv&&r.bv===bv0)return; // 同一支影片，只改了分P或時間
   else if(r.bv)noteTitle(it);
   else noteMsg(it.id,/b23\.tv/i.test(u)?'b23.tv 短網址可以點開播放，但讀不到標題，請自己輸入標題。':'可以點開播放。這個網站讀不到標題，請自己輸入標題。');
 }
@@ -685,7 +689,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function nCard(n){
   return`<article class="card n${n.id===freshId?' new':''}" data-k="notes" data-id="${esc(n.id)}">
   <label class="ttw"><input class="tt" data-f="title" value="${esc(n.title)}" placeholder="筆記標題（點這裡修改）" aria-label="筆記標題"><span class="pen" aria-hidden="true">✎</span></label>
-  <div class="row"><label class="wide">影片網址<input data-nurl value="${esc(noteHref(n))}" placeholder="貼上影片網址，自動讀標題" autocomplete="off"></label>${noteLink(n)}<button class="btn" data-act="note-title"${needTitle(n)?'':' hidden'}>用影片標題</button></div>
+  <div class="row"><label class="wide">影片網址<input data-nurl value="${esc(noteHref(n))}" placeholder="貼上「分享」的整段文字，或影片網址" autocomplete="off"></label>${noteLink(n)}<button class="btn" data-act="note-title"${needTitle(n)?'':' hidden'}>用影片標題</button></div>
   <p class="msg" data-msg hidden></p>
   <div class="row"><label>⏰ 幾天提醒一次<select data-rem>${remOpts(n)}</select></label><label class="wide">要做什麼<input data-f="remDo" value="${esc(n.remDo)}" placeholder="例：去領探索派遣"></label></div>
   <p class="msg" data-rmsg${n.remAt?'':' hidden'}>${esc(remInfo(n))}</p>
@@ -815,7 +819,7 @@ function onUrl(){
   if(draft.touched){setMsg('');return} // 已經自己打了標題，就不蓋掉
   setMsg('讀取標題中…');
   fetchTitle(r.bv).then(t=>{if(lastBv!==r.bv)return;if(!draft.touched)setDraftTitle(t);reclassify();setMsg('✓ 已讀取標題，可以直接修改。')},
-    ()=>{if(lastBv!==r.bv)return;setMsg(st?'':'讀不到標題（可能沒網路或 Bilibili 擋住），請自己輸入標題。')});
+    ()=>{if(lastBv!==r.bv)return;setMsg(st?'':'讀不到標題（Bilibili 擋住或沒有網路）。改貼 Bilibili「分享」複製的整段文字就會有標題，或自己輸入。')});
 }
 // ----- 卡片上：讀取標題 -----
 function cardTitle(c,k,it,force){
@@ -825,7 +829,7 @@ function cardTitle(c,k,it,force){
     const cur=S[k].get(it.id)||it;if(!force&&cur.title&&cur.title!==it.bv){show('');return}
     cur.title=t;if(!cur.region&&k==='videos')cur.region=guessRegion(t);save(k,cur);
     const i=c.isConnected&&c.querySelector('[data-f=title]');if(i)i.value=t;show('✓ 已更新標題');renderSoon();
-  },()=>show('讀不到標題（可能沒網路或 Bilibili 擋住），請直接在上面修改標題。'));
+  },()=>show('讀不到標題（Bilibili 擋住或沒有網路）。改貼 Bilibili「分享」複製的整段文字就會有標題，或自己輸入。'));
 }
 
 // ----- 卡片上：貼網址一鍵更新分P和時間 -----
