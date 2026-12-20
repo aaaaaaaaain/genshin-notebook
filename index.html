@@ -2,8 +2,17 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>原神記事本</title>
+<!-- 加到手機主畫面：像 App 一樣打開，沒有網址列 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="原神記事本">
+<!-- 手機最上面狀態列的顏色，跟 --bg 一樣；切換外觀時由 barColor() 更新 -->
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#f4f0e8">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#25211d">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23a5481f'/%3E%3Cpath d='M20 5l4.2 10.8L35 20l-10.8 4.2L20 35l-4.2-10.8L5 20l10.8-4.2z' fill='%23ffcf5c'/%3E%3Cpath d='M20 13l1.8 5.2L27 20l-5.2 1.8L20 27l-1.8-5.2L13 20l5.2-1.8z' fill='%23fff8e6'/%3E%3C/svg%3E">
 <meta name="claude:search" content="一個遊戲用的個人記事本，用來記錄跟著 Bilibili 攻略影片開寶箱的進度、任務狀態和自由筆記。每支影片可以記分P、看到的時間點和寶箱／神瞳數量，點一下就能從上次的時間點繼續看。分成探索、任務、筆記三個分頁，卡片式版面，Apple 系統風配色：淺灰底白卡片、藍色主色，金色只用在寶箱計數。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,7 +41,7 @@
 --fs-in:max(16px,var(--fs-m)); /* 小一號的輸入框、下拉：手機上不能小於 16px，不然 iPhone 一點就自動放大網頁 */
 --r-box:14px;--r-ctl:10px;--r-pill:99px;--hit:2.75rem;
 --ease:cubic-bezier(.2,.8,.2,1);
---pad:max(5vw,1rem);--max:1240px}
+--pad:max(5vw,1rem,env(safe-area-inset-left),env(safe-area-inset-right));--max:1240px}
 /* 用滑鼠（電腦）：控制項 32px、內文 15px，像 macOS；用手指（手機、平板）保持 44px、17px */
 @media (pointer:fine){:root{--hit:2rem;--fs-l:.9375rem;--fs-m:.875rem;--fs-in:var(--fs-m)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -49,11 +58,16 @@ button,.go,summary{transition:transform 100ms ease-out,background-color 150ms ea
 button:active,.go:active,summary:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script>/* 開頁前先套用上次選的外觀，避免閃一下 */try{var t=localStorage.getItem('gnb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>/* 開頁前先套用上次選的外觀，避免閃一下 */
+function barColor(t){var c=['#f4f0e8','#25211d'];document.querySelectorAll('meta[name=theme-color]').forEach(function(m,i){m.content=t==='light'?c[0]:t==='dark'?c[1]:c[i]})}
+try{var t=localStorage.getItem('gnb-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;barColor(t)}}catch(e){}</script>
 </head>
 <body>
 <style>
-.top{color:var(--ink);padding:clamp(1rem,2.5vw,1.75rem) var(--pad) 0}
+/* 加到主畫面後，內容避開瀏海和狀態列；一般瀏覽器裡 --sat 是 0 */
+:root{--sat:env(safe-area-inset-top,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);z-index:6;background:var(--bg)}
+.top{color:var(--ink);padding:calc(clamp(1rem,2.5vw,1.75rem) + var(--sat)) var(--pad) 0}
 .top .in,.tabbar .in{max-width:var(--max);margin:auto}
 .ttl{display:flex;align-items:center;gap:.625rem .75rem;flex-wrap:wrap}
 .ttl h1{font:700 clamp(1.5rem,3vw,2rem)/1.1 "Noto Serif TC",serif;margin:0}
@@ -73,7 +87,7 @@ button:active,.go:active,summary:active{transform:scale(.97)}
   #sync{order:2}#signin{order:2}.gear{order:3}
 }
 /* 分頁列：捲動時黏在最上面，半透明毛玻璃，內容從下面透過去 */
-.tabbar{position:sticky;top:0;z-index:5;padding:.625rem var(--pad);background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+.tabbar{position:sticky;top:var(--sat);z-index:5;padding:.625rem var(--pad);background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
 @media (prefers-reduced-transparency:reduce){.tabbar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* 分頁：iOS 分段控制，選中的那格浮起來 */
 .tabs{display:inline-flex;gap:2px;padding:2px;background:var(--fill);border-radius:var(--r-pill);max-width:100%;overflow-x:auto}
@@ -248,7 +262,7 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 /* 筆記提醒：時間到了的排在最上面，捲動時第一個黏在分頁列下面（只留一個，免得手機被蓋住）；還沒到的排成一行小按鈕 */
 #remdue{display:contents}
 #remdue>*{margin-bottom:.5rem}#remdue>:last-child{margin-bottom:1rem}
-#remdue>:first-child{position:sticky;top:calc(var(--hit) + 1.5rem);z-index:4}
+#remdue>:first-child{position:sticky;top:calc(var(--hit) + 1.5rem + var(--sat));z-index:4}
 .rem{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .75rem;padding:.625rem .75rem .625rem 1rem;border-radius:var(--r-box);border:2px solid var(--tint);background:var(--paper);box-shadow:0 4px 16px #0002}
 .rem p{margin:0;flex:1 1 12rem;font-weight:700;overflow-wrap:anywhere}
 .rem small{display:block;font-size:var(--fs-s);font-weight:400;letter-spacing:.02em;color:var(--mute)}
@@ -1341,7 +1355,7 @@ function setTheme(t,quiet){
   if(!['auto','light','dark'].includes(t))t='auto';
   const R=document.documentElement;
   if(!quiet&&!matchMedia('(prefers-reduced-motion: reduce)').matches){R.classList.add('theming');clearTimeout(setTheme.tm);setTheme.tm=setTimeout(()=>R.classList.remove('theming'),250)}
-  if(t==='auto')delete R.dataset.theme;else R.dataset.theme=t;
+  if(t==='auto')delete R.dataset.theme;else R.dataset.theme=t;barColor(t);
   document.querySelectorAll('[data-theme-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeOpt===t));
   try{t==='auto'?localStorage.removeItem('gnb-theme'):localStorage.setItem('gnb-theme',t)}catch(e){}
 }
