@@ -57,7 +57,7 @@ button:active,.go:active,summary:active{transform:scale(.97)}
 .ttl h1{font:700 clamp(1.5rem,3vw,2rem)/1.1 "Noto Serif TC",serif;margin:0}
 .ttl svg{width:1.875rem;height:1.875rem;flex:none}
 #sync{margin-inline-start:auto;font-size:var(--fs-s);letter-spacing:.02em;padding:.25rem .75rem;border-radius:var(--r-pill);background:var(--fill);color:var(--mute);white-space:nowrap}
-#sync[data-m=ok]::before{content:"● ";color:var(--ok)}#sync[data-m=err]::before{content:"● ";color:var(--warn)}
+#sync[data-m=off]::before{content:"● ";color:var(--mute)}#sync[data-m=ok]::before{content:"● ";color:var(--ok)}#sync[data-m=err]::before{content:"● ";color:var(--warn)}
 /* 統計：一行小字，不再是三大格 */
 #stats{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-top:.5rem}
 #stats div{display:flex;align-items:baseline;gap:.375rem;white-space:nowrap}
@@ -68,7 +68,7 @@ button:active,.go:active,summary:active{transform:scale(.97)}
   .top .in{display:flex;align-items:center;gap:.75rem 1.75rem}
   .ttl{display:contents}
   #stats{order:1;margin:0;padding-inline-start:1.75rem;border-inline-start:1px solid var(--line)}
-  #sync{order:2}.gear{order:3}
+  #sync{order:2}#signin{order:2}.gear{order:3}
 }
 /* 分頁列：捲動時黏在最上面，半透明毛玻璃，內容從下面透過去 */
 .tabbar{position:sticky;top:0;z-index:5;padding:.625rem var(--pad);background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
@@ -83,8 +83,9 @@ button:active,.go:active,summary:active{transform:scale(.97)}
 .tabs button[aria-selected=true] small{color:inherit}
 /* 設定按鈕 */
 .gear{display:inline-flex;align-items:center;gap:.375rem;min-height:var(--hit);padding:0 1rem;border:0;border-radius:var(--r-pill);background:var(--fill);color:var(--ink);font-size:var(--fs-m);font-weight:500}
+#signin{background:var(--btn);color:#fff}.gear[hidden]{display:none}
 .gear svg{width:1.125rem;height:1.125rem}
-@media(hover:hover){.gear:hover{background:color-mix(in srgb,var(--fill),var(--ink) 6%)}}
+@media(hover:hover){.gear:hover{background:color-mix(in srgb,var(--fill),var(--ink) 6%)}#signin:hover{background:color-mix(in srgb,var(--btn),#000 10%)}}
 /* 分段按鈕（設定裡的外觀、備份方式）：跟分頁同一種 */
 .segc{display:inline-flex;gap:2px;padding:2px;background:var(--fill);border-radius:var(--r-pill);max-width:100%}
 .segc button{border:0;background:none;color:var(--ink);min-height:var(--hit);padding:0 .875rem;border-radius:var(--r-pill);font-size:var(--fs-m);font-weight:500;white-space:nowrap}
@@ -94,7 +95,7 @@ button:active,.go:active,summary:active{transform:scale(.97)}
 :root.theming *,:root.theming *::before,:root.theming *::after{transition:background-color 200ms ease,color 200ms ease,border-color 200ms ease!important}
 @media (max-width:600px){
   #sync{display:none} /* 手機上移到「設定 → 備份」裡顯示 */
-  .gear{margin-inline-start:auto}
+  .gear{margin-inline-start:auto}#signin:not([hidden])+.gear{margin-inline-start:0}
   .tabs{display:flex;width:100%}.tabs button{flex:1;padding:0 .5rem}
 }
 </style>
@@ -103,6 +104,7 @@ button:active,.go:active,summary:active{transform:scale(.97)}
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2l4 14 14 4-14 4-4 14-4-14L2 20l14-4z" fill="#e6b552"/><path d="M20 10l2 8 8 2-8 2-2 8-2-8-8-2 8-2z" fill="#fff8e6"/></svg>
     <h1>原神記事本</h1>
     <span id="sync" data-m="wait">載入中…</span>
+    <button class="gear" id="signin" data-act="sign-in" hidden>登入</button>
     <button class="gear" data-act="open-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-dasharray="3 2.97"/></svg>設定</button>
   </div>
   <div id="stats"></div>
@@ -310,6 +312,11 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 <dialog id="settings" aria-labelledby="st-title">
   <div class="st-head"><h2 id="st-title">設定</h2><button class="tbtn" data-act="close-settings">完成</button></div>
   <div class="st-body">
+    <section class="grp" id="acct" hidden><h3>帳號</h3><div class="box">
+      <div class="st-row"><span id="ac-who"></span><button class="btn" id="ac-btn"></button></div>
+      <p class="st-note" id="ac-note"></p>
+      <p class="msg" id="ac-msg" role="status"></p>
+    </div></section>
     <section class="grp"><h3>外觀</h3><div class="box">
       <div class="segc" role="group" aria-label="外觀"><button data-theme-opt="auto" aria-pressed="true">跟著裝置</button><button data-theme-opt="light" aria-pressed="false">淺色</button><button data-theme-opt="dark" aria-pressed="false">深色</button></div>
     </div></section>
@@ -532,40 +539,149 @@ function classify(title,bv,hint=''){
 const when=ts=>ts?new Date(ts).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
 const opts=(arr,v)=>arr.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
 
-// ===== 儲存：雲端資料庫優先，瀏覽器暫存為備援 =====
+// ===== 儲存：一律先存在瀏覽器；登入後再跟雲端同步 =====
 const LS='gnb-v1';
 function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');KINDS.forEach(k=>(o[k]||[]).forEach(x=>x&&x.id&&S[k].set(x.id,x)))}catch(e){}}
 let bulk=false; // 大量匯入時先不要每筆都存，最後存一次
 function lsSave(){if(bulk)return;try{const o={};KINDS.forEach(k=>o[k]=[...S[k].values()]);localStorage.setItem(LS,JSON.stringify(o))}catch(e){}}
-const path=k=>'data/users/'+uid+'/lists/'+k;
+// 還沒傳到雲端的修改（離線、登出、還沒傳完就關掉頁面都會留著，下次連上再傳）
+// 「videos/編號」→「s＝改過、f＝背景補標題、d＝刪除」＋時間＋流水號
+const CLOUD='gnb-cloud',DIRTY='gnb-dirty'; // gnb-cloud：這個瀏覽器的資料屬於哪個帳號
+let linked=null;try{linked=localStorage.getItem(CLOUD)}catch(e){}
+const readDirty=()=>{try{return JSON.parse(localStorage.getItem(DIRTY)||'{}')||{}}catch(e){return{}}};
+function editDirty(fn){const d=readDirty();fn(d);try{localStorage.setItem(DIRTY,JSON.stringify(d))}catch(e){}}
+function mark(k,id,op){if(!linked)return;editDirty(d=>{const key=k+'/'+id;d[key]=(op==='f'&&/^s/.test(d[key]||'')?'s':op)+Date.now()+'-'+newId()})}
+const clone=x=>JSON.parse(JSON.stringify(x));
+// 欄位順序不同也算一樣（雲端會重排欄位）
+const canon=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(n=>[n,v[n]])):v);
+let cloudRoot='',ready={},unsubs=[],cloudErr='',connTimer=0;
+const path=k=>cloudRoot+'/'+k,allReady=()=>KINDS.every(k=>ready[k]);
 const timers={};
-function save(k,it,delay=0,touch=true){if(touch)it.updated=Date.now();S[k].set(it.id,it);lsSave();clearTimeout(timers[it.id]);
+function save(k,it,delay=0,touch=true){if(touch)it.updated=Date.now();mark(k,it.id,touch||!S[k].has(it.id)?'s':'f');S[k].set(it.id,it);lsSave();clearTimeout(timers[it.id]);
   // 卡片下方的「更新於」馬上換成現在（不用等整個清單重畫）
   const tm=touch&&document.querySelector(`.card[data-id="${CSS.escape(it.id)}"] footer time`);if(tm)tm.textContent='更新於 '+when(it.updated);
-  timers[it.id]=setTimeout(()=>{delete timers[it.id];if(db&&uid)db.doc(path(k)+'/'+it.id).set(JSON.parse(JSON.stringify(it))).catch(()=>setSync('err'))},delay)}
-function remove(k,id){S[k].delete(id);lsSave();clearTimeout(timers[id]);delete timers[id];if(db&&uid)db.doc(path(k)+'/'+id).delete().catch(()=>setSync('err'))}
-function setSync(m){mode=m;const el=$('#sync');el.dataset.m=m;el.textContent={local:'資料存在這個瀏覽器',wait:'連線雲端中…',ok:'已同步到雲端',err:'雲端同步失敗，暫存在這個瀏覽器'}[m];const s2=$('#st-sync');if(s2)s2.textContent='目前：'+el.textContent}
-
-async function connect(){
-  setSync('wait');const to=setTimeout(()=>{if(mode==='wait')setSync('local')},10000);
-  try{
-    const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
-    if(!d||!u){clearTimeout(to);setSync('local');return}
-    uid=await u.id();db=d;const first={};
-    KINDS.forEach(k=>{db.collection(path(k)).onSnapshot(snap=>{
-      const cached=!!(snap.metadata&&snap.metadata.fromCache);
-      if(cached&&!snap.docs.length)return;
-      // 第一次連上雲端且雲端是空的：把這個瀏覽器裡的資料搬上去
-      if(!cached&&!first[k]){first[k]=1;if(!snap.docs.length&&S[k].size){S[k].forEach(it=>save(k,it,0));clearTimeout(to);setSync('ok');return}}
-      const m=new Map();
-      snap.docs.forEach(doc=>{const x=JSON.parse(JSON.stringify(doc.data()||{}));if(x.id)m.set(x.id,x)});
-      for(const id in timers){const cur=S[k].get(id);if(cur)m.set(id,cur)} // 還沒寫出的本地修改以本地為準
-      S[k]=m;lsSave();
-      if(!cached){clearTimeout(to);setSync('ok')}
-      renderSoon();
-    },()=>{clearTimeout(to);setSync('err')})});
-  }catch(e){clearTimeout(to);setSync('local')}
+  timers[it.id]=setTimeout(()=>{delete timers[it.id];push(k,it.id)},delay)}
+function remove(k,id){S[k].delete(id);mark(k,id,'d');lsSave();clearTimeout(timers[id]);delete timers[id];push(k,id)}
+// 把修改傳到雲端：同時有很多筆就打包一起傳。還沒讀到雲端的資料前先不傳，免得舊資料蓋掉新的
+const outbox=new Set();let outTm=0;
+function push(k,id){if(!db||!ready[k])return;outbox.add(k+'/'+id);if(!outTm)outTm=setTimeout(flushOut,0)}
+function flushOut(){
+  outTm=0;const keys=[...outbox],d=readDirty(),ops=[],size=typeof(db&&db.batch)==='function'?400:1;outbox.clear();if(!db)return;
+  keys.forEach(key=>{const tok=d[key],n=key.indexOf('/'),k=key.slice(0,n),id=key.slice(n+1),it=S[k].get(id);if(!tok||(tok[0]!=='d'&&!it))return;
+    try{ops.push({key,tok,ref:db.doc(path(k)+'/'+id),val:tok[0]==='d'?null:clone(it)})}catch(e){}}); // 編號不能當雲端路徑的就只留在這裡
+  for(let i=0;i<ops.length;i+=size)sendOps(ops.slice(i,i+size),db);
+  syncSoon();
 }
+function sendOps(ops,my){
+  let p;try{if(ops.length===1){const o=ops[0];p=o.val?o.ref.set(o.val):o.ref.delete()}
+    else{const b=my.batch();ops.forEach(o=>o.val?b.set(o.ref,o.val):b.delete(o.ref));p=b.commit()}}catch(e){p=Promise.reject(e)}
+  p.then(()=>{editDirty(d=>ops.forEach(o=>{if(d[o.key]===o.tok)delete d[o.key]}));if(db===my){cloudErr='';syncSoon()}},
+    e=>{if(db!==my)return;if(ops.length>1&&/invalid-argument/.test(e&&e.code||''))ops.forEach(o=>sendOps([o],my));else cloudFail(e)}); // 有一筆壞掉，其他的還是要傳
+}
+// 雲端資料和這個瀏覽器的合在一起：沒改過的以雲端為準，還沒傳出去的修改以較新的為準
+function reconcile(k,docs,first){
+  const d=readDirty(),cloud=new Map(),m=new Map(),up=[],done=[];let changed=false;
+  docs.forEach(doc=>{const x=clone(doc.data()||{});if(x.id)cloud.set(x.id,x)});
+  cloud.forEach((x,id)=>{const key=k+'/'+id,tok=d[key]||'',cur=S[k].get(id),same=!!cur&&canon(cur)===canon(x);
+    if(tok[0]==='d'){if((x.updated||0)<=parseInt(tok.slice(1),10)){up.push(id);return}done.push(key)}
+    else if(tok){if(!cur||same||(cur.updated||0)<(x.updated||0))done.push(key);else{m.set(id,cur);up.push(id);return}}
+    m.set(id,same?cur:x);if(!same)changed=true});
+  S[k].forEach((it,id)=>{if(cloud.has(id))return;const key=k+'/'+id,tok=d[key]||'';
+    if(tok[0]==='s'){m.set(id,it);up.push(id)}else{changed=true;if(tok)done.push(key)}}); // 別台刪掉的
+  if(first)Object.keys(d).forEach(key=>{const[a,id]=key.split('/');if(a===k&&d[key][0]==='d'&&!cloud.has(id))done.push(key)});
+  S[k]=m;if(changed){lsSave();renderSoon()}
+  // 之後的清除由「傳送成功」負責，這裡只在剛連上時清
+  if(first){if(done.length)editDirty(n=>done.forEach(key=>{if(n[key]===d[key])delete n[key]}));ready[k]=1;up.forEach(id=>push(k,id))}
+}
+const SYNC_TXT={local:'資料存在這個瀏覽器',wait:'連線雲端中…',busy:'同步中…',ok:'已同步到雲端',off:'離線，連上網路後會自動同步',err:'雲端同步失敗，暫存在這個瀏覽器'};
+function setSync(m){mode=m;const el=$('#sync');el.dataset.m=m;el.textContent=m==='err'&&cloudErr?cloudErr:SYNC_TXT[m];const s2=$('#st-sync');if(s2)s2.textContent='目前：'+el.textContent;drawAcct()}
+const pending=()=>Object.entries(readDirty()).filter(([key,t])=>{const[k,id]=key.split('/');return t[0]==='d'||(S[k]&&S[k].has(id))}).length;
+function refreshSync(){setSync(!db?(acct.st==='load'&&linked?'wait':'local'):navigator.onLine===false?'off':cloudErr?'err':!allReady()?'wait':pending()?'busy':'ok')}
+let syncTm=0;function syncSoon(){clearTimeout(syncTm);syncTm=setTimeout(refreshSync,600)}
+function cloudFail(e){const c=String(e&&e.code||'');
+  cloudErr=/permission-denied/.test(c)?'雲端不讓存取，請檢查 Firestore 安全規則':/resource-exhausted/.test(c)?'今天的雲端免費額度用完了，先存在這個瀏覽器':SYNC_TXT.err;refreshSync()}
+['online','offline'].forEach(n=>addEventListener(n,()=>{if(n==='online'&&acct.st==='fail')startAccount();else refreshSync()}));
+
+// 這個瀏覽器的資料換成這個帳號的。第一次登入：原本的資料全部合併上去；換帳號：前一個帳號的先收起來，不會混在一起
+function useAccount(id){
+  if(linked===id)return 0;
+  let n=0;
+  if(!linked){const d={},t=Date.now();KINDS.forEach(k=>S[k].forEach((_,i)=>{d[k+'/'+i]='s'+t+'-0';n++}));localStorage.setItem(DIRTY,JSON.stringify(d))}
+  else{
+    localStorage.setItem('gnb-acct-'+linked,JSON.stringify({data:Object.fromEntries(KINDS.map(k=>[k,[...S[k].values()]])),dirty:readDirty()}));
+    const o=JSON.parse(localStorage.getItem('gnb-acct-'+id)||'null')||{};
+    KINDS.forEach(k=>{S[k]=new Map(((o.data||{})[k]||[]).map(x=>[x.id,x]))});
+    localStorage.setItem(DIRTY,JSON.stringify(o.dirty||{}));lsSave();localStorage.removeItem('gnb-acct-'+id)}
+  linked=id;localStorage.setItem(CLOUD,id);renderSoon();return n;
+}
+function detach(){unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];clearTimeout(connTimer);outbox.clear();db=null;uid=null;ready={};cloudErr=''}
+// listen(集合, 收到資料, 出錯)：開始同步
+function attach(store,id,root,listen){
+  detach();let n=0;try{n=useAccount(id)}catch(e){cloudErr='';setSync('local');toast('瀏覽器的儲存空間不夠，沒辦法切換帳號');return}
+  db=store;uid=id;cloudRoot=root;refreshSync();
+  connTimer=setTimeout(()=>{if(db===store&&!allReady()&&!cloudErr){cloudErr='連不上雲端，先存在這個瀏覽器';refreshSync()}},15000);
+  KINDS.forEach(k=>{let last=null;const off=listen(store.collection(path(k)),snap=>{
+    if(db!==store||uid!==id)return;
+    if(!ready[k]&&snap.metadata&&snap.metadata.fromCache)return; // 還沒真的連上雲端
+    if(ready[k]&&typeof snap.docChanges==='function'&&!snap.docChanges().length)return;
+    // 一下子來很多次更新時，只處理最後一次
+    if(ready[k]){if(!last)setTimeout(()=>{const s=last;last=null;if(db===store&&uid===id&&ready[k])reconcile(k,s.docs,false)},30);last=snap;return}
+    reconcile(k,snap.docs,true);
+    if(allReady()){clearTimeout(connTimer);cloudErr='';if(n)toast(`✓ 已登入，這個瀏覽器的 ${n} 筆資料已合併到帳號`)}
+    syncSoon();
+  },e=>{if(db===store)cloudFail(e)});if(typeof off==='function')unsubs.push(off)});
+}
+async function connect(){
+  setSync('wait');const to=setTimeout(()=>{if(mode==='wait'&&!db)setSync('local')},10000);
+  try{const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!d||!u){setSync('local');return}
+    const id=await u.id();attach(d,id,'data/users/'+id+'/lists',(c,ok,bad)=>c.onSnapshot(ok,bad))}
+  catch(e){setSync('local')}finally{clearTimeout(to)}
+}
+
+// ===== 帳號：用 Google 登入（Firebase）=====
+// 這組設定是公開的，不是密碼；誰能讀寫資料由 firestore.rules 決定。null＝還沒接上，不顯示登入
+const FB_CONFIG={apiKey:'AIzaSyA7I6S6BY6dl736HIVcYU9aLfmgV1983l8',authDomain:'genshin-notebook.firebaseapp.com',projectId:'genshin-notebook',storageBucket:'genshin-notebook.firebasestorage.app',messagingSenderId:'104328204621',appId:'1:104328204621:web:9f669d90100a4c07a06704'};
+const FB_SDK='https://www.gstatic.com/firebasejs/13.5.1/',WEB_URL='https://aaaaaaaaain.github.io/genshin-notebook/';
+const acct={st:'none',user:null}; // none 沒設定／load 讀取中／out 沒登入／in 已登入／file 本機檔案／fail 讀不到登入功能
+const addScript=f=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=FB_SDK+f;s.onload=res;s.onerror=()=>{s.remove();rej(new Error('network'))};document.head.appendChild(s)});
+function drawAcct(){
+  const st=acct.st,u=acct.user;$('#acct').hidden=st==='none';$('#signin').hidden=st!=='out';if(st==='none')return;
+  const b=$('#ac-btn');b.hidden=st==='load';b.className='btn'+(st==='out'||st==='file'?' pri':'');
+  $('#ac-who').textContent=st==='in'?(u.email||u.displayName||'已登入'):st==='load'?'讀取中…':'還沒登入';
+  [b.textContent,b.dataset.act]=st==='in'?['登出','sign-out']:st==='file'?['開啟網址版','open-web']:st==='fail'?['再試一次','acct-retry']:['用 Google 登入','sign-in'];
+  $('#ac-note').textContent=st==='in'?$('#sync').textContent+'。在其他裝置用同一個帳號登入，就會看到同一份資料。登出後，資料還會留在這個瀏覽器。'
+    :st==='file'?'直接打開檔案時不能登入，請用網址版。這裡的資料要先按「立即備份」，再到網址版「從備份檔匯入」。'
+    :st==='fail'?'讀不到登入功能，請檢查網路。資料還是會存在這個瀏覽器。':'登入後，電腦和手機會看到同一份資料。這個瀏覽器裡的資料會合併到你的帳號。';
+}
+async function startAccount(){
+  if(!FB_CONFIG){refreshSync();return}
+  if(location.protocol==='file:'){acct.st='file';refreshSync();return}
+  acct.st='load';refreshSync();
+  try{
+    if(!window.firebase)await addScript('firebase-app-compat.js');if(!firebase.auth)await addScript('firebase-auth-compat.js');
+    if(!firebase.apps.length)firebase.initializeApp(FB_CONFIG);
+    const au=firebase.auth();au.languageCode='zh-TW';
+    if(startAccount.off)startAccount.off();
+    startAccount.off=au.onAuthStateChanged(async u=>{
+      if(!u){detach();acct.user=null;acct.st='out';refreshSync();return}
+      acct.user=u;acct.st='in';
+      try{if(!firebase.firestore)await addScript('firebase-firestore-compat.js')}catch(e){acct.st='fail';refreshSync();return}
+      if(au.currentUser&&au.currentUser.uid===u.uid)attach(firebase.firestore(),u.uid,'users/'+u.uid,(c,ok,bad)=>c.onSnapshot({includeMetadataChanges:true},ok,bad));
+    });
+  }catch(e){acct.st='fail';refreshSync()}
+}
+const acctSay=m=>{if($('#settings').open)$('#ac-msg').textContent=m;else if(m)toast(m)};
+async function signIn(){
+  acctSay('');
+  try{const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});await firebase.auth().signInWithPopup(g)}
+  catch(e){const c=String(e&&e.code||'');if(/popup-closed|cancelled-popup/.test(c))return;
+    acctSay(/popup-blocked/.test(c)?'登入視窗被瀏覽器擋住了，請允許這個網站開新視窗，再按一次。'
+      :/unauthorized-domain/.test(c)?'這個網址還沒加到 Firebase 的「授權網域」。'
+      :/operation-not-allowed|configuration-not-found/.test(c)?'Firebase 還沒打開 Google 登入。'
+      :/network/.test(c)?'連不上網路，請再試一次。':'登入失敗，請再試一次。'+(c?`（${c}）`:''))}
+}
+async function signOutNow(){const n=pending();try{await firebase.auth().signOut();acctSay(n?`已登出。還有 ${n} 筆修改沒傳到雲端，下次登入會補傳。`:'✓ 已登出')}catch(e){acctSay('登出失敗，請再試一次。')}}
 
 // ===== 畫面 =====
 let dirty=false;
@@ -997,12 +1113,16 @@ document.addEventListener('click',e=>{
   if(a==='rem-open'){openNote(b.dataset.n);return}
   if(a==='rem-all'){openNote();return}
   if(a==='sample'){sample();return}
+  if(a==='sign-in'){signIn();return}
+  if(a==='sign-out'){signOutNow();return}
+  if(a==='acct-retry'){startAccount();return}
+  if(a==='open-web'){window.open(WEB_URL,'_blank','noopener');return}
   if(a==='open-settings'){openSettings(b);return}
   if(a==='close-settings'){closeSettings();return}
   if(a==='backup-now'){backupNow().then(say);return}
   if(a==='wipe-ask'){const n=KINDS.map(k=>S[k].size),W=$('#wipe');
     if(!n[0]&&!n[1]&&!n[2]){W.innerHTML='<p class="st-note">目前沒有資料。</p>';return}
-    W.innerHTML=`<p class="wipe-q">確定要刪除 <b>${n[0]} 個探索、${n[1]} 個任務、${n[2]} 則筆記</b>？刪除後 10 秒內可以按「復原」，之後就救不回來了。</p>
+    W.innerHTML=`<p class="wipe-q">確定要刪除 <b>${n[0]} 個探索、${n[1]} 個任務、${n[2]} 則筆記</b>？刪除後 10 秒內可以按「復原」，之後就救不回來了。${db&&acct.st==='in'?'<b>雲端和其他裝置上的也會一起刪掉。</b>':linked?'只刪這個瀏覽器裡的，雲端的還在，登入後會再載回來。':''}</p>
       <button class="btn pri" data-act="wipe-backup">先備份，再刪除</button><button class="btn danger fill" data-act="wipe-go">直接刪除</button><button class="btn" data-act="wipe-cancel">取消</button>`;
     W.querySelector('[data-act=wipe-backup]').focus();return}
   if(a==='wipe-cancel'){$('#wipe').innerHTML='<button class="btn danger" data-act="wipe-ask">刪除全部資料…</button>';return}
@@ -1078,6 +1198,8 @@ async function importAch(text){
 }
 // ===== 刪除全部資料（設定裡）：先留一份在記憶體，10 秒內可以復原 =====
 function wipeAll(backupMsg){
+  // 沒連上帳號時只清這個瀏覽器，不要等登入後把雲端也刪掉
+  if(!db&&linked){linked=null;try{localStorage.removeItem(CLOUD);localStorage.removeItem(DIRTY)}catch(e){}}
   const snap={};KINDS.forEach(k=>{snap[k]=[...S[k].values()];[...S[k].keys()].forEach(id=>remove(k,id))});
   adding=false;closeSettings();$('#wipe').innerHTML='<button class="btn danger" data-act="wipe-ask">刪除全部資料…</button>';render();
   const n=KINDS.reduce((a,k)=>a+snap[k].length,0);
@@ -1190,7 +1312,7 @@ function refreshBanner(){
   B.hidden=!msg;if(msg){B.querySelector('span').textContent=msg;B.querySelector('.acts').innerHTML=btns}
 }
 // 設定視窗
-function openSettings(from){refreshBackupUI();$('#st-msg').textContent='';const d=$('#settings');
+function openSettings(from){refreshBackupUI();drawAcct();$('#st-msg').textContent='';$('#ac-msg').textContent='';const d=$('#settings');
   // 網頁版：視窗對齊按下的那顆按鈕，從它的位置長出來
   const r=(from||$('.gear')).getBoundingClientRect();
   d.style.setProperty('--st-top',Math.max(16,Math.round(r.bottom+8))+'px');d.style.setProperty('--st-right',Math.max(16,Math.round(innerWidth-r.right))+'px');
@@ -1231,7 +1353,7 @@ lsLoad();
   if(old.length)lsSave();localStorage.setItem('gnb-trad','1')}}catch(e){}
 if(old&&old.length)setTimeout(()=>toast(`已把 ${old.length} 筆資料的簡體字改成繁體`,()=>{bulk=true;old.forEach(([k,c])=>{if(S[k].has(c.id))save(k,c,0,false)});bulk=false;lsSave();render()},10000),300)}
 render();refreshBackupUI();loadDir();
-if(window.claude&&typeof window.claude.use==='function')connect();else setSync('local');
+if(window.claude&&typeof window.claude.use==='function')connect();else startAccount();
 }
 </script>
 </body>
