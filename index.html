@@ -29,11 +29,12 @@
 --gold:light-dark(#7d5800,#ffcf5c);--goldbg:light-dark(#f6ead0,#3b3218);
 --ok:light-dark(#2a7339,#6fd58a);--warn:light-dark(#c0001a,#ff8a80);
 --fs-xs:.75rem;--fs-s:.8125rem;--fs-m:.9375rem;--fs-l:1.0625rem;--fs-xl:1.25rem;
+--fs-in:max(16px,var(--fs-m)); /* 小一號的輸入框、下拉：手機上不能小於 16px，不然 iPhone 一點就自動放大網頁 */
 --r-box:14px;--r-ctl:10px;--r-pill:99px;--hit:2.75rem;
 --ease:cubic-bezier(.2,.8,.2,1);
 --pad:max(5vw,1rem);--max:1240px}
 /* 用滑鼠（電腦）：控制項 32px、內文 15px，像 macOS；用手指（手機、平板）保持 44px、17px */
-@media (pointer:fine){:root{--hit:2rem;--fs-l:.9375rem;--fs-m:.875rem}}
+@media (pointer:fine){:root{--hit:2rem;--fs-l:.9375rem;--fs-m:.875rem;--fs-in:var(--fs-m)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* 系統「增加對比」：分隔線加深、次要文字改成主文字色 */
 @media (prefers-contrast:more){:root{--line:var(--field);--mute:var(--ink);--goldbg:var(--paper);--tintbg:var(--paper)}}
@@ -159,7 +160,7 @@ input,select{min-height:var(--hit);padding:.375rem .75rem}
 .card header{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .card header>[data-f=st]{order:2;margin-inline-start:auto}
 .chip{font-size:var(--fs-m);padding:.25rem .75rem;border-radius:var(--r-pill);background:var(--fill);color:var(--ink);white-space:nowrap;font-weight:500}
-.card select.chip{border:0;min-height:var(--hit);padding:0 .875rem;font-size:var(--fs-m);font-weight:500;color:var(--ink);border-radius:var(--r-pill)}
+.card select.chip{border:0;min-height:var(--hit);padding:0 .875rem;font-size:var(--fs-in);font-weight:500;color:var(--ink);border-radius:var(--r-pill)}
 .ttw{display:flex;align-items:center;gap:.375rem;cursor:text}
 .tt{flex:1;font-weight:700;border:0;border-bottom:1px dashed var(--field);border-radius:0;background:none;padding:.25rem 0}
 .tt:focus{border-bottom:1px solid var(--tint);outline:0}
@@ -203,7 +204,7 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .br .bt{flex:1;color:var(--ink);font-size:var(--fs-m);overflow-wrap:anywhere}
 .br.dup .bt{color:var(--mute)}
 .br small{font-size:var(--fs-xs);color:var(--mute)}
-.br select{flex:none;width:auto;font-size:var(--fs-m)}
+.br select{flex:none;width:auto;font-size:var(--fs-in)}
 .bmk-help ol{margin:.25rem 0;padding-inline-start:1.25rem;display:grid;gap:.375rem;color:var(--ink);font-size:var(--fs-m)}
 .bmk{display:inline-flex;align-items:center;cursor:grab}
 .fm>textarea{min-height:7rem}
@@ -293,7 +294,7 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 .st-sub{display:grid;gap:.5rem}
 .st-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem .75rem;flex-wrap:wrap}
 .st-note{margin:0;font-size:var(--fs-s);letter-spacing:.02em;color:var(--mute)}
-.grp textarea{min-height:5.625rem;font-size:var(--fs-m)}
+.grp textarea{min-height:5.625rem;font-size:var(--fs-in)}
 /* 刪除後的「復原」提示：從下方滑入，也往下方離開 */
 #toast{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:.5rem;max-width:calc(100vw - 2rem);padding:.25rem .25rem .25rem 1rem;border-radius:var(--r-box);background:var(--ink);color:var(--paper);box-shadow:0 8px 24px #0005;font-size:var(--fs-m);transform:translate(-50%,1rem);opacity:0;visibility:hidden;transition:transform 200ms var(--ease),opacity 200ms var(--ease),visibility 0s 200ms}
 #toast[data-show]{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform 200ms var(--ease),opacity 200ms var(--ease)}
