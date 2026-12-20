@@ -38,6 +38,7 @@
 /* 系統「增加對比」：分隔線加深、次要文字改成主文字色 */
 @media (prefers-contrast:more){:root{--line:var(--field);--mute:var(--ink);--goldbg:var(--paper);--tintbg:var(--paper)}}
 *{box-sizing:border-box;min-width:0}
+html{touch-action:manipulation} /* 手機：點兩下不放大；兩指縮放、捲動照常 */
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-l)/1.5 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
