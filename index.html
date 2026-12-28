@@ -125,6 +125,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--sat);z-index:
   </div>
   <div id="stats"></div>
 </div></header>
+<section class="now" id="now" aria-label="遊戲狀態" hidden><div class="box"><div class="g">
+  <div class="c" data-n="resin"><span class="lb">體力</span><span class="n"></span><span class="bar" aria-hidden="true"><i style="transform:translateX(-100%)"></i></span><span class="nt"></span></div>
+  <div class="c" data-n="boss"><span class="lb">週本減半</span><span class="n"></span><span class="dots" aria-hidden="true"></span><span class="nt"></span></div>
+  <div class="c" data-n="coin"><span class="lb">洞天寶錢</span><span class="n"></span><span class="bar" aria-hidden="true"><i style="transform:translateX(-100%)"></i></span><span class="nt"></span></div>
+</div><div class="ft" hidden></div></div></section>
 <div class="tabbar"><div class="in">
   <nav class="tabs" role="tablist">
     <button data-tab="videos" role="tab">探索<small id="n-videos"></small></button>
@@ -250,6 +255,36 @@ textarea{width:100%;padding:.5rem .625rem;resize:vertical;min-height:4rem;line-h
 /* 進度條：只動 transform，不動寬度 */
 .bar{display:block;height:.5rem;border-radius:var(--r-pill);background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--gold);border-radius:var(--r-pill);transition:transform 200ms var(--ease)}
+/* 遊戲狀態卡：體力、週本減半、洞天寶錢。進度條用 --tint，金色只留給寶箱、神瞳 */
+.now{padding:.75rem var(--pad) .125rem}
+.now .box{max-width:var(--max);margin:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-box);container-type:inline-size;overflow:hidden}
+.now .g{display:grid;grid-template-columns:1fr 1.1fr 1.15fr}
+.now .c{padding:.75rem .5rem .75rem .625rem;display:grid;gap:.25rem;align-content:start}
+.now .c+.c{border-inline-start:1px solid var(--line)}
+.now .n{font-size:var(--fs-xl);font-weight:700;line-height:1.2;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;animation:nowIn 200ms ease-out}
+.now .n small{font-size:var(--fs-s);font-weight:400;letter-spacing:0;color:var(--mute)}
+.now .n .of{margin-inline-start:.1875rem;word-spacing:-.0625rem}.now .n .ab{margin-inline-end:.125rem}
+.now .bar{height:.25rem;margin-block:.25rem}
+.now .bar i{background:var(--tint)}
+.now .dots{display:flex;align-items:center;gap:.375rem;height:.75rem}
+.now .dots i{width:.5rem;height:.5rem;border-radius:50%;border:1.5px solid var(--field)}
+.now .dots i.on{background:var(--tint);border-color:var(--tint)}
+.now .nt,.now .ft{font-size:var(--fs-xs);letter-spacing:.02em;color:var(--mute);font-variant-numeric:tabular-nums}
+.now .hot .n{color:var(--tint)}
+.now .full .nt{color:var(--tint);font-weight:700}
+.now .good .nt{color:var(--ok);font-weight:700}
+.now .ft{border-top:1px solid var(--line);padding:.375rem .625rem}
+@container (min-width:40rem){.now .g{grid-template-columns:repeat(3,1fr)}.now .c{padding:.75rem 1.25rem}.now .ft{padding-inline:1.25rem}}
+/* 比較窄的手機：有「約」的時候省略上限，免得擠到邊 */
+@container (min-width:19.01rem) and (max-width:21.5rem){.now .n .ab~.of{display:none}}
+/* 字體調大、放不下三格時，改成上下排 */
+@container (max-width:19rem){
+  .now .g{grid-template-columns:1fr}
+  .now .c{grid-template-columns:1fr auto;align-items:baseline;padding-inline:.875rem}
+  .now .c+.c{border-inline-start:0;border-top:1px solid var(--line)}
+  .now .bar,.now .dots,.now .nt{grid-column:1/-1}
+}
+@keyframes nowIn{from{opacity:0}}
 [hidden]{display:none!important} /* 有設 display 的元素也要能藏起來 */
 .acts{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .btn.danger{color:var(--warn);border-color:var(--warn)}
@@ -610,7 +645,7 @@ function reconcile(k,docs,first){
   if(first){if(done.length)editDirty(n=>done.forEach(key=>{if(n[key]===d[key])delete n[key]}));ready[k]=1;up.forEach(id=>push(k,id))}
 }
 const SYNC_TXT={local:'資料存在這個瀏覽器',wait:'連線雲端中…',busy:'同步中…',ok:'已同步到雲端',off:'離線，連上網路後會自動同步',err:'雲端同步失敗，暫存在這個瀏覽器'};
-function setSync(m){mode=m;const el=$('#sync');el.dataset.m=m;el.textContent=m==='err'&&cloudErr?cloudErr:SYNC_TXT[m];const s2=$('#st-sync');if(s2)s2.textContent='目前：'+el.textContent;drawAcct()}
+function setSync(m){mode=m;const el=$('#sync');el.dataset.m=m;el.textContent=m==='err'&&cloudErr?cloudErr:SYNC_TXT[m];const s2=$('#st-sync');if(s2)s2.textContent='目前：'+el.textContent;drawAcct();drawGame()}
 const pending=()=>Object.entries(readDirty()).filter(([key,t])=>{const[k,id]=key.split('/');return t[0]==='d'||(S[k]&&S[k].has(id))}).length;
 function refreshSync(){setSync(!db?(acct.st==='load'&&linked?'wait':'local'):navigator.onLine===false?'off':cloudErr?'err':!allReady()?'wait':pending()?'busy':'ok')}
 let syncTm=0;function syncSoon(){clearTimeout(syncTm);syncTm=setTimeout(refreshSync,600)}
@@ -646,6 +681,7 @@ function attach(store,id,root,listen){
     if(allReady()){clearTimeout(connTimer);cloudErr='';if(n)toast(`✓ 已登入，這個瀏覽器的 ${n} 筆資料已合併到帳號`)}
     syncSoon();
   },e=>{if(db===store)cloudFail(e)});if(typeof off==='function')unsubs.push(off)});
+  listenGame(store,id,listen);
 }
 async function connect(){
   setSync('wait');const to=setTimeout(()=>{if(mode==='wait'&&!db)setSync('local')},10000);
@@ -698,6 +734,51 @@ async function signIn(){
       :/network/.test(c)?'連不上網路，請再試一次。':'登入失敗，請再試一次。'+(c?`（${c}）`:''))}
 }
 async function signOutNow(){const n=pending();try{await firebase.auth().signOut();acctSay(n?`已登出。還有 ${n} 筆修改沒傳到雲端，下次登入會補傳。`:'✓ 已登出')}catch(e){acctSay('登出失敗，請再試一次。')}}
+
+// ===== 遊戲狀態：體力、週本減半、洞天寶錢 =====
+// 電腦上的胡桃每次更新「即時便箋」就寫到雲端的 status/genshin，這裡只讀
+// 不放進 KINDS：不會進備份、匯入和「刪除全部」，讀不到也不影響其他資料同步
+const GAME='gnb-game',GAME_NUM=['resin','resinMax','resinFullAt','bossLeft','bossMax','coin','coinMax','coinFullAt','updated'];
+const RESIN_HOT=160,RESIN_STEP=48e4,HOUR=36e5,WEEK=6048e5,WEEK0=3312e5; // 體力每 8 分鐘 1 點；每週一 04:00（UTC+8）重置，WEEK0＝1970 年的第一次
+let game=null;try{game=JSON.parse(localStorage.getItem(GAME)||'null')}catch(e){} // {uid,d}：先畫上次的，不用等雲端
+function listenGame(store,id,listen){
+  try{const off=listen(store.collection(path('status')),snap=>{
+    if(db!==store||uid!==id)return;
+    const doc=snap.docs.find(x=>x.id==='genshin');if(!doc&&snap.metadata&&snap.metadata.fromCache)return; // 還沒真的連上雲端
+    const d=doc&&doc.data();game=d&&GAME_NUM.every(k=>Number.isFinite(d[k]))?{uid:id,d:clone(d)}:null;
+    try{game?localStorage.setItem(GAME,JSON.stringify(game)):localStorage.removeItem(GAME)}catch(e){}
+    drawGame()},()=>{});if(typeof off==='function')unsubs.push(off)}catch(e){}
+}
+// 從回滿時間往回推現在有多少：總共要加 all 次才滿，還剩 left 次
+function grown(v,max,fullAt,from,t,step){
+  if(v>=max)return v;if(t>=fullAt)return max;
+  const all=Math.ceil((fullAt-from)/step),left=Math.ceil((fullAt-t)/step);
+  return all>0?Math.max(v,Math.round(max-(max-v)*left/all)):v;
+}
+function dayTime(ts){
+  const a=new Date(ts),b=new Date(),n=Math.round((new Date(a.getFullYear(),a.getMonth(),a.getDate())-new Date(b.getFullYear(),b.getMonth(),b.getDate()))/864e5);
+  return({'-1':'昨天',0:'今天',1:'明天'}[n]||(a.getMonth()+1)+'/'+a.getDate())+' '+[a.getHours(),a.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function gameCell(k,num,note,cls){
+  const c=$(`#now [data-n=${k}]`),n=c.querySelector('.n');c.className='c '+cls;c.querySelector('.nt').textContent=note;
+  if(c.dataset.v!==num){c.dataset.v=num;const m=n.cloneNode(false);m.innerHTML=num;n.replaceWith(m)} // 換新的，數字才會重新淡入
+  return c;
+}
+function drawGame(){
+  const box=$('#now');if(!game||game.uid!==linked||acct.st==='out'){box.hidden=true;return}
+  if(box.hidden){box.hidden=false;void box.offsetWidth} // 先出現再動，進度條才會滑過去
+  const d=game.d,t=Date.now(),old=t-d.updated>HOUR,ab=old?'<small class="ab">約</small>':'';
+  const meter=(k,v,max,fullAt,full,hot)=>{const c=gameCell(k,`${ab}${v}<small class="of">/ ${max}</small>`,v>=max?full:dayTime(fullAt)+' 滿',(v>=hot?'hot':'')+(v>=max?' full':''));
+    c.querySelector('.bar i').style.transform='translateX('+(max>0?Math.min(100,v/max*100)-100:-100)+'%)'};
+  meter('resin',grown(d.resin,d.resinMax,d.resinFullAt,d.updated,t,RESIN_STEP),d.resinMax,d.resinFullAt,'已滿',RESIN_HOT);
+  meter('coin',grown(d.coin,d.coinMax,d.coinFullAt,d.updated,t,HOUR),d.coinMax,d.coinFullAt,'已滿，可以領了',d.coinMax);
+  const reset=Math.floor((t-WEEK0)/WEEK)*WEEK+WEEK0,left=d.updated<reset?d.bossMax:d.bossLeft;
+  gameCell('boss',`${ab}剩 ${left} 次`,left>0?'週一 04:00 重置':'✓ 本週用完',left>0?'':'good')
+    .querySelector('.dots').innerHTML=Array.from({length:Math.min(9,d.bossMax)},(_,i)=>`<i${i<left?' class="on"':''}></i>`).join('');
+  const ft=box.querySelector('.ft');ft.hidden=!old;if(old)ft.textContent='數字是用時間推算的 · 更新於 '+dayTime(d.updated);
+}
+setInterval(drawGame,3e4);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')drawGame()}); // 切回來馬上更新
 
 // ===== 畫面 =====
 let dirty=false;
@@ -1368,7 +1449,7 @@ lsLoad();
   KINDS.forEach(k=>S[k].forEach(x=>{const c=JSON.parse(JSON.stringify(x));if(tradItem(x))old.push([k,c])}));
   if(old.length)lsSave();localStorage.setItem('gnb-trad','1')}}catch(e){}
 if(old&&old.length)setTimeout(()=>toast(`已把 ${old.length} 筆資料的簡體字改成繁體`,()=>{bulk=true;old.forEach(([k,c])=>{if(S[k].has(c.id))save(k,c,0,false)});bulk=false;lsSave();render()},10000),300)}
-render();refreshBackupUI();loadDir();
+drawGame();render();refreshBackupUI();loadDir();
 if(window.claude&&typeof window.claude.use==='function')connect();else startAccount();
 }
 </script>
